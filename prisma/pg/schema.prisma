@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String      @id @default(cuid())
+  email    String      @unique
+  name     String
+  hash     String
+  avatar   String?
+  verified Boolean     @default(false)
+  token    String?     @unique
+  expires  DateTime?
+  sessions Session[]
+  books    Scrapbook[]
+  created  DateTime    @default(now())
+}
+
+model Session {
+  id      String   @id
+  uid     String
+  user    User     @relation(fields: [uid], references: [id], onDelete: Cascade)
+  expires DateTime
+
+  @@index([uid])
+}
+
+model Scrapbook {
+  id          String         @id @default(cuid())
+  uid         String
+  owner       User           @relation(fields: [uid], references: [id], onDelete: Cascade)
+  title       String
+  display     String
+  description String
+  dedication  String
+  cover       String?
+  theme       Int
+  closed      Boolean        @default(false)
+  version     Int            @default(1)
+  questions   Question[]
+  submissions Submission[]
+  respondents Respondent[]
+  jobs        PDFExportJob[]
+  created     DateTime       @default(now())
+
+  @@index([uid])
+}
+
+model Question {
+  id       String    @id @default(cuid())
+  bid      String
+  book     Scrapbook @relation(fields: [bid], references: [id], onDelete: Cascade)
+  position Int
+  text     String
+  required Boolean
+  long     Boolean
+  photos   Int
+  created  DateTime  @default(now())
+
+  @@index([bid, position])
+}
+
+model Respondent {
+  id          String       @id @default(cuid())
+  bid         String
+  book        Scrapbook    @relation(fields: [bid], references: [id], onDelete: Cascade)
+  name        String
+  submissions Submission[]
+  created     DateTime     @default(now())
+
+  @@index([bid])
+}
+
+model Submission {
+  id         String     @id @default(cuid())
+  bid        String
+  book       Scrapbook  @relation(fields: [bid], references: [id], onDelete: Cascade)
+  rid        String
+  respondent Respondent @relation(fields: [rid], references: [id], onDelete: Cascade)
+  nonce      String
+  message    String
+  answers    Answer[]
+  created    DateTime   @default(now())
+
+  @@unique([bid, nonce])
+  @@index([bid, created])
+}
+
+model Answer {
+  id         String        @id @default(cuid())
+  sid        String
+  submission Submission    @relation(fields: [sid], references: [id], onDelete: Cascade)
+  qid        String
+  question   String
+  position   Int
+  text       String
+  photos     AnswerPhoto[]
+  created    DateTime      @default(now())
+
+  @@index([sid])
+}
+
+model AnswerPhoto {
+  id      String   @id @default(cuid())
+  aid     String
+  answer  Answer   @relation(fields: [aid], references: [id], onDelete: Cascade)
+  ref     String   @unique
+  created DateTime @default(now())
+
+  @@index([aid])
+}
+
+model PDFExportJob {
+  id        String    @id @default(cuid())
+  bid       String
+  book      Scrapbook @relation(fields: [bid], references: [id], onDelete: Cascade)
+  selection Json
+  created   DateTime  @default(now())
+
+  @@index([bid])
+}

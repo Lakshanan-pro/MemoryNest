@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { postgresURL } from "./database.js";
 import express from "express";
 import { PrismaClient } from "@prisma/client";
 import crypto from "node:crypto";
@@ -14,13 +15,22 @@ import mail from "nodemailer";
 import { v2 as cloud } from "cloudinary";
 import { Worker } from "node:worker_threads";
 const env = process.env,
-  prod = env.NODE_ENV === "production",
+  hosted = env.VERCEL === "1",
+  prod = hosted || env.NODE_ENV === "production",
+  database = hosted ? postgresURL(env) : env.DATABASE_URL,
+  mailReady = !!(env.SMTP_URL && env.FROM),
   preview = !prod && !env.SMTP_URL,
   port = Number(env.PORT || 3000),
-  origin = env.ORIGIN || "http://localhost:" + port,
+  origin = (
+    env.ORIGIN ||
+    (hosted
+      ? "https://" + (env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL)
+      : "http://localhost:" + port)
+  ).replace(/\/$/, ""),
   dir = env.MEDIA_DIR || "media";
 if (
   prod &&
+  !hosted &&
   (!origin.startsWith("https://") ||
     !env.CLOUDINARY_URL ||
     !env.SMTP_URL ||
@@ -28,9 +38,16 @@ if (
     !env.CONTACT)
 )
   throw Error("Production configuration incomplete");
-const db = new PrismaClient(),
+const db = new PrismaClient(database ? { datasourceUrl: database } : {}),
   app = express(),
-  secret = crypto.randomBytes(32),
+  secret =
+    env.IMAGE_SIGNING_KEY ||
+    (hosted && env.CLOUDINARY_URL
+      ? crypto
+          .createHmac("sha256", env.CLOUDINARY_URL)
+          .update("MemoryNest image links")
+          .digest()
+      : crypto.randomBytes(32)),
   random = () => crypto.randomBytes(24).toString("hex"),
   digest = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const check = (ok, msg = "Invalid request", status = 400) => {
@@ -45,7 +62,7 @@ const limit = (limit, windowMs = 600000) =>
     message: { error: "Please try again later." },
   });
 const max = Number(env.MAX_PHOTOS || 16),
-  mb = Number(env.MAX_MB || 8),
+  mb = hosted ? Math.min(4, Number(env.MAX_MB || 4)) : Number(env.MAX_MB || 8),
   upload = multer({
     limits: {
       fileSize: mb * 1048576,
@@ -54,8 +71,8 @@ const max = Number(env.MAX_PHOTOS || 16),
       fieldSize: 1000000,
     },
   }).any();
-await fs.mkdir(dir, { recursive: true });
-app.set("trust proxy", Number(env.PROXY_HOPS || 0));
+if (!hosted) await fs.mkdir(dir, { recursive: true });
+app.set("trust proxy", Number(env.PROXY_HOPS || (hosted ? 1 : 0)));
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -72,7 +89,7 @@ app.use(
   express.json({ limit: "1mb" }),
 );
 app.use((q, r, next) => {
-  if (prod && !q.secure) return r.redirect(308, origin + q.path);
+  if (prod && !hosted && !q.secure) return r.redirect(308, origin + q.path);
   if (q.path !== "/" && !["/sitemap.xml", "/robots.txt"].includes(q.path))
     r.set("X-Robots-Tag", "noindex, nofollow");
   if (q.path.startsWith("/api")) r.set("Cache-Control", "private,no-store");
@@ -81,6 +98,7 @@ app.use((q, r, next) => {
       q.get("X-Nest") === "1" &&
         (!q.get("origin") ||
           q.get("origin") === origin ||
+          (hosted && q.get("origin") === "https://" + q.get("host")) ||
           (!prod && new URL(q.get("origin")).host === q.get("host"))),
       "Origin rejected",
       403,
@@ -89,11 +107,32 @@ app.use((q, r, next) => {
 });
 if (!prod && env.SOURCE_ARCHIVE === "1")
   app.get("/source.zip", (q, r) => r.download("work/MemoryNest.zip"));
-app.get("/health", async (q, r) => {
-  await db.$queryRawUnsafe("SELECT 1");
+app.get(["/health", "/api/health"], async (q, r) => {
+  if (hosted && !database)
+    return r.status(503).json({ error: "Connect Prisma Postgres in Vercel." });
+  await db.user.findFirst({ select: { id: true } });
   r.json({ ok: true });
 });
+app.get("/api/config", (q, r) =>
+  r.json({
+    source: !prod && env.SOURCE_ARCHIVE === "1",
+    preview,
+    hosted,
+    signupReady: !hosted || (!!database && mailReady),
+    contact: env.CONTACT,
+    mb,
+    max,
+    questions: +env.MAX_QUESTIONS || 80,
+  }),
+);
 app.use("/api", limit(1500), async (q, r, next) => {
+  if (hosted && !database)
+    return r
+      .status(503)
+      .json({
+        error:
+          "Accounts are unavailable. Connect Prisma Postgres in Vercel and redeploy.",
+      });
   if (q.cookies.sid) {
     const s = await db.session.findUnique({
       where: { id: digest(q.cookies.sid) },
@@ -168,6 +207,17 @@ app.post("/api/auth/:op", limit(16), async (q, r) => {
   }
   const address = email.parse(b.email),
     u = await db.user.findUnique({ where: { email: address } });
+  if (
+    hosted &&
+    !mailReady &&
+    (["signup", "forgot"].includes(op) || (op === "login" && u && !u.verified))
+  )
+    return r
+      .status(503)
+      .json({
+        error:
+          "Email verification is unavailable. The site owner must set SMTP_URL and FROM in Vercel.",
+      });
   if (op === "forgot") return r.json(u ? await send(u, "reset") : {});
   if (op === "signup") {
     check(
@@ -256,6 +306,11 @@ async function remove(ref) {
 async function save(file, refs) {
   if (!file) return;
   check(
+    !hosted || env.CLOUDINARY_URL,
+    "Photo uploads need Cloudinary configuration.",
+    400,
+  );
+  check(
     ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype),
     "Use JPG, PNG or WEBP",
   );
@@ -342,16 +397,6 @@ const brief = {
   respondent: true,
   answers: { select: { text: true, photos: { select: { id: true } } } },
 };
-app.get("/api/config", (q, r) =>
-  r.json({
-    source: !prod && env.SOURCE_ARCHIVE === "1",
-    preview,
-    contact: env.CONTACT,
-    mb,
-    max,
-    questions: +env.MAX_QUESTIONS || 80,
-  }),
-);
 app.get("/api/me", auth, async (q, r) => {
   const { id: uid, name, email, avatar } = q.user,
     where = { book: { uid } };
@@ -682,9 +727,10 @@ for (const image of ["laugh", "summer", "friends", "beach", "sunset", "campus"])
 const escape = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 app.get("/{*path}", async (q, r) => {
-  const b = q.path.startsWith("/s/")
-    ? await db.scrapbook.findUnique({ where: { id: q.path.slice(3) } })
-    : null;
+  const b =
+    (!hosted || database) && q.path.startsWith("/s/")
+      ? await db.scrapbook.findUnique({ where: { id: q.path.slice(3) } })
+      : null;
   const title = escape(
       b?.title || "MemoryNest | Digital Friendship Scrapbooks",
     ),
@@ -746,14 +792,17 @@ app.use((e, q, r, next) => {
           : e.issues?.[0]?.message || e.message,
   });
 });
-setInterval(async () => {
-  try {
-    await db.session.deleteMany({ where: { expires: { lt: new Date() } } });
-    await db.pDFExportJob.deleteMany({
-      where: { created: { lt: new Date(Date.now() - 86400000) } },
-    });
-  } catch {
-    console.error("cleanup failed");
-  }
-}, 3600000).unref();
-app.listen(port, "0.0.0.0", () => console.log("MemoryNest listening", port));
+if (!hosted)
+  setInterval(async () => {
+    try {
+      await db.session.deleteMany({ where: { expires: { lt: new Date() } } });
+      await db.pDFExportJob.deleteMany({
+        where: { created: { lt: new Date(Date.now() - 86400000) } },
+      });
+    } catch {
+      console.error("cleanup failed");
+    }
+  }, 3600000).unref();
+export default app;
+if (!hosted)
+  app.listen(port, "0.0.0.0", () => console.log("MemoryNest listening", port));

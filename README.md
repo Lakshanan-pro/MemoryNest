@@ -60,3 +60,11 @@ Brand wording is in index.html, home.jsx, main.jsx, server.js and pdf.js. Themes
 ## Illustrated albums
 
 Use /#sample to open the six-page demo. Select an illustrated theme under Settings & questions. Existing theme IDs 0–4 retain their order. Golden Sunshine and Spooky Nights use IDs 5 and 6. Theme artwork is drawn in art.js and used as inline vectors in the browser and PDF. The sample uses fictional stories and additional photography from Pexels 1438072 and Unsplash photo-1506869640319-fe1a24fd76dc and photo-1529156069898-49953e39b3ac. Photo shapes in the demo may crop the example pictures. PDFKit fits originals inside the printed page and adapts pagination to real answers. The Read album control appears once a response arrives.
+
+## Vercel with Prisma Postgres
+
+Use the repository root and Vite preset. Leave the build command and output directory overrides off so vercel.json applies. The Node function receives API and share requests. Browser routes fall back to index.html. Production builds run the PostgreSQL migrations in prisma/pg only. Keep both model definitions aligned when changing schemas. SQLite development data is separate.
+
+In Vercel Project Settings → Environment Variables, connect a dedicated empty Prisma Postgres database (DATABASE_URL, POSTGRES_URL or PRISMA_DATABASE_URL), and set SMTP_URL and FROM for verification mail, CLOUDINARY_URL for images and optionally CONTACT and IMAGE_SIGNING_KEY. Use a verified sender. If setting ORIGIN, use the public HTTPS origin without a path. Use a separate initialized database for previews. Redeploy after changing settings. Never commit secrets.
+
+Check /signup for HTML, /api/config for JSON and /health for database readiness. Verify real email and uploads before launch. Serverless limits apply to the complete request and response, including PDF files. Keep combined image uploads below 4 MiB. Larger books require object storage delivery or a persistent host. Plan external cleanup of expired sessions and PDF job metadata and enable provider backups on Vercel.

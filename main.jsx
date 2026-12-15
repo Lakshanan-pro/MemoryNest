@@ -36,6 +36,16 @@ function api(url, data, files, method) {
     req.setRequestHeader("X-Nest", "1");
     let body;
     if (files) {
+      if (
+        config.hosted &&
+        Object.values(files)
+          .flat()
+          .reduce((n, f) => n + f.size, 0) >
+          4 * 1024 * 1024
+      )
+        return reject(
+          Error("Choose photos totalling 4 MB or less for this upload."),
+        );
       body = new FormData();
       body.append("data", JSON.stringify(data));
       for (const [key, list] of Object.entries(files))
@@ -55,7 +65,15 @@ function api(url, data, files, method) {
         if (req.status >= 400) reject(Error(result.error));
         else resolve(result);
       } catch {
-        reject(Error("Unexpected server response. Please retry."));
+        reject(
+          Error(
+            req.status === 413
+              ? "Upload too large. Choose smaller photos."
+              : "The server could not handle this request (HTTP " +
+                  req.status +
+                  ").",
+          ),
+        );
       }
     };
     req.onerror = () => reject(Error("Connection interrupted. Please retry."));
@@ -111,6 +129,12 @@ function Auth() {
       }}
     >
       <h2>{labels[route]}</h2>
+      {route === "signup" && config.signupReady === false && (
+        <p role="status">
+          Registration is temporarily unavailable while the site owner connects
+          the database and verification email service.
+        </p>
+      )}
       {result?.preview ||
       (config.preview && ["forgot", "verify", "reset"].includes(route)) ? (
         <>

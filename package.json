@@ -11,7 +11,8 @@
     "migrate": "prisma migrate deploy",
     "generate": "prisma generate",
     "build:frontend": "vite build",
-    "build:backend": "node --check server.js && node --check pdf.js && prisma generate"
+    "build:backend": "node --check server.js && node --check pdf.js && prisma generate",
+    "build:vercel": "node build-vercel.js"
   },
   "keywords": [],
   "author": "",
