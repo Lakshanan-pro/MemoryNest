@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { Home, Logo } from "./home";
 import { themes, suggestions } from "./shared";
 import {
+  Copy,
   Eye,
   EyeOff,
   ArrowUp,
@@ -109,9 +110,26 @@ function Field({ label, k, obj, set, area, ...props }) {
 function Auth() {
   const [data, set] = state({}),
     [visible, toggle] = state(false),
+    passwordInput = useRef(null),
+    [copyStatus, setCopyStatus] = state(""),
     [result, done] = state(),
     props = { obj: data, set },
     pwd = !["verify", "forgot"].includes(route);
+  async function copyPassword() {
+    const field = passwordInput.current;
+    if (!field?.value || field.type !== "text") return;
+    const value = field.value;
+    try {
+      await navigator.clipboard.writeText(value);
+      if (field.value === value && field.type === "text")
+        setCopyStatus("Password copied");
+    } catch {
+      if (field.value !== value || field.type !== "text") return;
+      field.focus();
+      field.select();
+      setCopyStatus("Password selected. Use your device’s Copy command.");
+    }
+  }
   async function submit() {
     const result = await api("/auth/" + route, {
       ...data,
@@ -188,6 +206,10 @@ function Auth() {
               <div>
                 <input
                   id="password"
+                  ref={passwordInput}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
                   autoComplete={
                     route === "login" ? "current-password" : "new-password"
@@ -196,18 +218,37 @@ function Auth() {
                   minLength={10}
                   maxLength={128}
                   value={data.password || ""}
-                  onChange={(e) => set({ ...data, password: e.target.value })}
+                  onChange={(e) => {
+                    setCopyStatus("");
+                    set({ ...data, password: e.target.value });
+                  }}
                 />
                 <button
                   type="button"
                   className="plain"
                   aria-label={visible ? "Hide password" : "Show password"}
-                  onClick={() => toggle(!visible)}
+                  onClick={() => {
+                    setCopyStatus("");
+                    toggle(!visible);
+                  }}
                 >
                   {visible ? <EyeOff size={20} /> : <Eye size={20} />}{" "}
                   {visible ? "Hide" : "Show"}
                 </button>
               </div>
+              {visible && data.password && (
+                <aside className="copy-password">
+                  <button
+                    type="button"
+                    className="plain"
+                    onClick={copyPassword}
+                  >
+                    <Copy size={17} />
+                    Copy password
+                  </button>
+                  <span role="status">{copyStatus}</span>
+                </aside>
+              )}
             </div>
           )}
           <button>{labels[route]}</button>
@@ -462,7 +503,7 @@ function Editor({ d }) {
           files={cover}
           set={file}
         />
-        <h3>Choose a magazine theme</h3>
+        <h3>Choose your scrapbook theme</h3>
         <Choices value={b.theme} set={(theme) => set({ ...b, theme })} />
         <Cover b={{ ...b, cover: localCover || b.cover }} />
         <label>

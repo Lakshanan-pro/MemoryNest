@@ -22,7 +22,11 @@ export function Sticker({ t, n = 0, place = "" }) {
 }
 export function Choices({ value, set }) {
   return (
-    <div className="swatches" role="group" aria-label="Magazine theme">
+    <div
+      className="swatches"
+      role="group"
+      aria-label="Choose your scrapbook theme"
+    >
       {themes.map(([label], i) => (
         <button
           key={label}
@@ -44,7 +48,7 @@ export function Cover({ b }) {
     <article {...design(t)}>
       <div className="jacket">
         <div>
-          <div className="kicker">THE FRIENDSHIP ISSUE</div>
+          <div className="kicker">Keepsake</div>
           <h2>{b.title || "Our story"}</h2>
           <strong>By {b.display || "you"}</strong>
           {b.description && <p>{b.description}</p>}
@@ -65,12 +69,7 @@ export function Cover({ b }) {
   );
 }
 const stories = [
-  [
-    "friends",
-    "School Days Forever",
-    "A scrapbook by Maya",
-    "The friendship issue",
-  ],
+  ["friends", "School Days Forever", "A scrapbook by Maya", "Keepsake"],
   [
     "laugh",
     "The last bus home",

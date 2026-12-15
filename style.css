@@ -591,11 +591,27 @@ iframe {
 .password-wrap input {
   padding-right: 100px;
 }
-.password-wrap button {
+.password-wrap > div > button {
   position: absolute;
   right: 6px;
   top: 50%;
   transform: translateY(-50%);
   height: 44px;
   color: #a73c42;
+}
+
+.password-wrap input[type="text"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.copy-password {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.copy-password button {
+  color: #a73c42;
+  min-height: 44px;
 }

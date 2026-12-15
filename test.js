@@ -184,6 +184,7 @@ try {
   await (await download).saveAs(file);
   assert.deepEqual(fs.readFileSync(file), await result.body());
   const text = exec("pdftotext", [file, "-"]).toString();
+  assert.match(text.replace(/\s/g, ""), /KEEPSAKE/);
   for (const word of ["ArunStory", "PriyaStory", "DivyaStory", "FinalLine"])
     assert(text.includes(word), word);
   assert(!text.includes("Kavin"));
@@ -221,10 +222,25 @@ try {
   await guest.locator("nav").getByText("Log In").click();
   await guest.getByLabel("Email").fill("t@example.org");
   await guest.locator("#password").fill(user.password);
+  await guest.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await guest.getByRole("button", { name: "Show password" }).click();
+  await guest.getByRole("button", { name: "Copy password" }).click();
+  await guest.getByText("Password copied").waitFor();
+  assert.equal(
+    await guest.evaluate(() => navigator.clipboard.readText()),
+    user.password,
+  );
+  assert((await guest.screenshot()).length > 0);
+  await guest.getByRole("button", { name: "Hide password" }).click();
+  assert.equal(await guest.locator(".copy-password").count(), 0);
   await guest.getByRole("button", { name: "Log In" }).click();
   await guest.getByText("Create scrapbook").click();
   await guest.getByLabel("Scrapbook title").fill("Best friends");
+  await guest
+    .getByRole("heading", { name: "Choose your scrapbook theme" })
+    .waitFor();
   await guest.getByRole("button", { name: "Spooky Nights" }).click();
+  await guest.getByText("Keepsake", { exact: true }).waitFor();
   await guest.getByRole("button", { name: "Create scrapbook" }).click();
   await guest.getByText("Share Scrapbook").click();
   const share = await guest.getByLabel("Share link").inputValue();
