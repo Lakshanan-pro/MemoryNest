@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  keyBox   String?
   id       String      @id @default(cuid())
   email    String      @unique
   name     String
@@ -77,6 +78,7 @@ model Respondent {
 }
 
 model Submission {
+  ephemeral  String?
   photos     SubmissionPhoto[]
   id         String            @id @default(cuid())
   bid        String

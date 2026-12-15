@@ -44,7 +44,7 @@ const faq = [
   ],
   [
     "Who can read the responses?",
-    "Only you can browse entries in your dashboard. The shared link shows your cover, introduction and questions.",
+    "New answers, personal notes and response photos are encrypted for you. Save your recovery code to unlock them. Friends’ display names remain visible to the service. Open each older scrapbook to encrypt its past responses.",
   ],
   [
     "Can I change my questions later?",

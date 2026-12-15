@@ -6,7 +6,7 @@
   "functions": {
     "api/nest.js": {
       "maxDuration": 60,
-      "includeFiles": "{pdf.js,art.js,shared.js,dist/index.html,node_modules/.prisma/client/**,node_modules/@fontsource/*/files/*.woff,node_modules/pdfkit/js/data/**}"
+      "includeFiles": "{dist/index.html,node_modules/.prisma/client/**}"
     }
   },
   "rewrites": [

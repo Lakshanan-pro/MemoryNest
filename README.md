@@ -2,6 +2,14 @@
 
 React + Vite, Express, Prisma SQLite, PDFKit, Sharp and Cloudinary. Node 24 on Linux is the reference runtime. Serve the compiled frontend and the API from the same origin. The app uses one persistent writer. Avoid horizontally scaled replicas, ephemeral filesystems and network-mounted SQLite files.
 
+## Protecting responses
+
+Deploy both frontend and API together with the additive database migration. Existing invitations pause until the owner selects **Set up encryption** on the dashboard. Save the recovery code in a password manager. Losing it can permanently prevent access even after a password reset. Use **Lock this tab** before leaving a shared device and close any other open tabs. The code is cached in session storage, which browsers may restore.
+
+Open each scrapbook and select **Encrypt older responses**. The browser checks that each encrypted response can be opened before uploading. Each entry is replaced separately, so retry after interruptions. Check storage cleanup logs for failed deletions. Backups and exported PDFs may retain plaintext. Share fresh links to include the public key fingerprint. Older links rely on the server for the correct key.
+
+Web Crypto uses ephemeral P-256 ECDH per response, HKDF-SHA256 and AES-256-GCM with random IVs and field labels. A random 256-bit recovery code wraps the owner’s private key. The database alone cannot decrypt new answers, personal notes or response photos. Names, book details, covers, prompts, counts and timestamps remain visible. Anyone controlling delivered JavaScript or the browser could capture secrets. Require HTTPS and review production changes. No server-side recovery key is required.
+
 ## Local development
 
 Copy .env.example to .env and run the following from the project root.
@@ -30,7 +38,7 @@ Run npm test after building with Chromium and poppler-utils installed. Set CHROM
 
 Budget estimates in USD, not provider quotes. A small persistent VM can cost $10–30/month, backups $1–10/month and a domain $10–30/year. SMTP may be free at low volume or around $10–25/month. Cloudinary plans meter storage, delivery and transformations. Check authenticated delivery access, quotas, overage policies and current pricing before launch. 1,000 books with 20 submissions and three 500 KB photos per submission use about 30 GB before backups. Downloading all of them once consumes another 30 GB plus PDF overhead. Free hosts often sleep, erase local databases on deploy or limit CPU and response duration. PDF generation runs on the host and consumes CPU, memory and image delivery bandwidth with each new selection. No per-PDF service is required.
 
-Default limits include 80 questions, 16 photos per submission sharing a 4 MiB limit, 40 megapixels per input and 1,800 px processed edges. Three simultaneous uploads, one PDF at a time, 150 entries, 120 photos, 80 MB compressed input, two million serialized characters and a 90 second worker budget constrain generation. Adjust environment limits and proxy body sizes together. Generate multiple volumes above these limits. Worker threads use an empty environment and limited JS heap. They are not an OS sandbox. The worker receives only stored image buffers. For higher load use a job queue, isolated workers, shared rate limits and migrate to PostgreSQL. PDF fonts target Latin, Tamil and common emoji. Some other scripts and combined emoji may lack glyphs.
+Responses allow up to 16 photos sharing 4 MiB before encryption. The browser checks image type and a 40 megapixel limit. Server-side validation of image contents is unavailable for encrypted files. Browser PDF exports use up to 150 entries, 120 photos resized to 1800 px, 80 MB of compressed images, two million serialized characters and a 90 second rendering budget. Split large books into volumes. Fonts target Latin, Tamil and common emoji.
 
 ## HTTP API
 
@@ -47,11 +55,13 @@ Calls use the same origin. Send X-Nest with value 1 on mutations and include the
 | POST /api/books, POST /api/books/:id | Multipart title, display, description, theme index, closed flag, ordered questions with text, required and long. Optional cover. Pass current version for updates |
 | GET /api/books/:id?page=1, DELETE /api/books/:id | Owner book and entry summaries, or delete |
 | GET /api/s/:id | Public prompts and introduction |
-| POST /api/s/:id | Multipart UUID nonce, version, name, message, consent=true, answers keyed by question ID. Use the photos field for all response images (4 MiB combined) |
+| POST /api/s/:id | Multipart UUID nonce, version, name, consent, public and ephemeral keys, encrypted message and answers keyed by question ID, encrypted photos |
 | GET /api/books/:id/entries/:sid | Individual owner-only entry |
 | GET /api/image/:ref | Short-lived signed reference. Private images also require session |
 | GET /api/books/:id/selection | All selectable entry summaries |
-| POST /api/books/:id/pdf | Nonempty ids array. Returns application/pdf for preview and download. Browser discards the blob when selection changes |
+| GET and POST /api/keys | Owner public key and wrapped private key. Initial setup only |
+| POST /api/books/:id/entries/:sid/encrypt | Owner replaces one older response with its encrypted version |
+| POST /api/books/:id/pdf | Retired (410). The browser generates the PDF locally |
 
 ## Files and attribution
 
@@ -67,4 +77,4 @@ Use the repository root and Vite preset. Leave the build command and output dire
 
 In Vercel Project Settings → Environment Variables, connect a dedicated empty Prisma Postgres database (DATABASE_URL, POSTGRES_URL or PRISMA_DATABASE_URL), and set SMTP_URL and FROM for verification mail, CLOUDINARY_URL for images and optionally CONTACT and IMAGE_SIGNING_KEY. Use a verified sender. If setting ORIGIN, use the public HTTPS origin without a path. Use a separate initialized database for previews. Redeploy after changing settings. Never commit secrets.
 
-Check /signup for HTML, /api/config for JSON and /health for database readiness. Verify real email and uploads before launch. Serverless limits apply to the complete request and response, including PDF files. Keep combined image uploads below 4 MiB. Larger books require object storage delivery or a persistent host. Plan external cleanup of expired sessions and PDF job metadata and enable provider backups on Vercel.
+Check /signup, /api/config and /health. Verify email delivery and authenticated Cloudinary raw file upload, retrieval and removal on staging. Serverless request limits include multipart framing and encrypted text. Enable provider backups and plan session cleanup.
