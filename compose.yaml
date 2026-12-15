@@ -1,0 +1,37 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      ORIGIN: https://${DOMAIN:?}
+      PROXY_HOPS: 1
+      CLOUDINARY_URL: ${CLOUDINARY_URL:?}
+      SMTP_URL: ${SMTP_URL:?}
+      FROM: ${FROM:?}
+      CONTACT: ${CONTACT:?}
+      ALERT_URL: ${ALERT_URL:-}
+    volumes:
+      - db:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/data
+    depends_on: [app]
+  backup:
+    build: .
+    restart: unless-stopped
+    entrypoint: ["/bin/sh","backup.sh"]
+    volumes:
+      - db:/data
+      - snapshots:/snapshots
+    user: "0:0"
+volumes:
+  db:
+  certs:
+  snapshots:
