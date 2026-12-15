@@ -615,3 +615,62 @@ iframe {
   color: #a73c42;
   min-height: 44px;
 }
+.photo-batch p,
+.photo-batch [role="status"] {
+  font-size: 0.94rem;
+  margin: 0.65em 0;
+}
+.photo-batch input {
+  font-size: 0.9rem;
+  margin: 15px 0;
+}
+.photo-batch meter {
+  width: 100%;
+  height: 16px;
+}
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #eadcd4;
+  font-size: 14px;
+}
+.file-item img {
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+}
+.file-item span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-item button {
+  min-height: 44px;
+}
+.photo-batch ~ button:disabled {
+  cursor: not-allowed;
+}
+.batch-pick {
+  position: relative;
+  display: inline-flex;
+  padding: 11px 18px;
+  border-radius: 28px;
+  color: white;
+  background: var(--coral);
+  cursor: pointer;
+}
+.batch-pick:focus-within {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--inked);
+}
+.batch-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  height: 100%;
+  cursor: pointer;
+}

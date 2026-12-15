@@ -8,6 +8,7 @@ const dir = fs.mkdtempSync("/tmp/nest-"),
   env = {
     ...process.env,
     PORT: "3217",
+    MAX_MB: "4",
     DATABASE_URL: "file:" + dir + "/test.db",
     MEDIA_DIR: dir,
     NODE_ENV: "test",
@@ -94,7 +95,7 @@ try {
     answers: { [qid]: "Testing" },
     version: 1,
   };
-  await call(s, sample, 400, [[qid, Buffer.from("invalid")]], true);
+  await call(s, sample, 400, [["photos", Buffer.from("invalid")]], true);
   for (const [i, name] of ["Arun", "Priya", "Kavin", "Divya"].entries()) {
     const b = {
       ...sample,
@@ -114,7 +115,21 @@ try {
     })
       .jpeg()
       .toBuffer();
-    await call(s, b, 200, [[qid, buf]], true);
+    if (i === 0) {
+      await call(
+        s,
+        b,
+        400,
+        [
+          ["photos", Buffer.alloc(3 * 1048576)],
+          ["photos", Buffer.alloc(1048577)],
+        ],
+        true,
+      );
+      await call(s, b, 400, [[qid, buf]], true);
+    }
+    const image = i === 0 ? Buffer.concat([buf], 4 * 1048576) : buf;
+    await call(s, b, 200, [["photos", image]], true);
     await call(s, b, 200, [], true);
   }
   assert.equal((await call(path)).total, 4);
@@ -132,7 +147,7 @@ try {
   assert.equal(entries.length, 4);
   const detail = await call(path + "/entries/" + entries[0].id);
   assert.equal(detail.answers[0].question, "Original question");
-  assert.equal((await fetch(url + detail.answers[0].photos[0])).status, 403);
+  assert.equal((await fetch(url + detail.attachments[0])).status, 403);
   const ids = entries.filter((e) => e.name !== "Kavin").map((e) => e.id);
   await call(path + "/pdf", { ids: [] }, 400);
   await call(path + "/pdf", { ids: [...ids, "invalid"] }, 400);
@@ -251,12 +266,27 @@ try {
   await friend.goto(share);
   await friend.getByLabel("Your display name").fill("Robin");
   await friend.locator("textarea").first().fill("So happy!");
-  await friend
-    .locator("input[type=file]")
-    .first()
-    .setInputFiles("public/laugh.jpg");
+  const upload = friend.locator("input[type=file]");
+  assert.equal(await upload.count(), 1);
+  assert.equal(await friend.locator(".prompt input[type=file]").count(), 0);
+  const oneMB = Buffer.alloc(1048576);
+  fs.readFileSync("public/laugh.jpg").copy(oneMB);
+  const photo = (name) => ({ name, mimeType: "image/jpeg", buffer: oneMB });
+  await upload.setInputFiles(["a.jpg", "b.jpg", "c.jpg", "d.jpg"].map(photo));
+  await friend.getByText("4 MB of 4 MB used").waitFor();
+  await upload.setInputFiles(photo("extra.jpg"));
+  await friend.getByText(/Over the limit by 1 MB/).waitFor();
+  assert(await friend.getByText("Review answers").isDisabled());
+  await friend.getByRole("button", { name: "Remove extra.jpg" }).click();
+  assert.equal(await friend.locator(".file-item").count(), 4);
+  assert(
+    await friend.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
   await friend.locator("input[type=checkbox]").check();
   await friend.getByText("Review answers").click();
+  assert.equal(await friend.locator(".file-item").count(), 4);
   await friend.getByText("Submit memories").click();
   await friend.getByText(/added successfully/).waitFor();
   await guest.reload();
@@ -266,7 +296,11 @@ try {
   await guest.getByText("Close album").click();
   await guest.getByText(/Robin/).click();
   await guest.getByText("So happy!").waitFor();
-  await guest.locator("article img").evaluate((img) => img.decode());
+  assert.equal(await guest.locator("article img").count(), 4);
+  await guest
+    .locator("article img")
+    .first()
+    .evaluate((img) => img.decode());
   console.log("Mobile registration through owner photo viewing passed");
 } finally {
   await browser?.close();

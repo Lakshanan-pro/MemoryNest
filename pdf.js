@@ -255,6 +255,7 @@ entries.forEach((s, i) => {
     write("A personal note", 18, true);
     write(s.message, 15);
   }
+  for (const p of s.photos) photo(p.ref);
 });
 chapter = "";
 page();

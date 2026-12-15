@@ -30,7 +30,7 @@ Run npm test after building with Chromium and poppler-utils installed. Set CHROM
 
 Budget estimates in USD, not provider quotes. A small persistent VM can cost $10–30/month, backups $1–10/month and a domain $10–30/year. SMTP may be free at low volume or around $10–25/month. Cloudinary plans meter storage, delivery and transformations. Check authenticated delivery access, quotas, overage policies and current pricing before launch. 1,000 books with 20 submissions and three 500 KB photos per submission use about 30 GB before backups. Downloading all of them once consumes another 30 GB plus PDF overhead. Free hosts often sleep, erase local databases on deploy or limit CPU and response duration. PDF generation runs on the host and consumes CPU, memory and image delivery bandwidth with each new selection. No per-PDF service is required.
 
-Default limits include 80 questions, five photos per question, 16 photos per submission, 8 MiB per photo, 40 megapixels per input and 1,800 px processed edges. Three simultaneous uploads, one PDF at a time, 150 entries, 120 photos, 80 MB compressed input, two million serialized characters and a 90 second worker budget constrain generation. Adjust environment limits and proxy body sizes together. Generate multiple volumes above these limits. Worker threads use an empty environment and limited JS heap. They are not an OS sandbox. The worker receives only stored image buffers. For higher load use a job queue, isolated workers, shared rate limits and migrate to PostgreSQL. PDF fonts target Latin, Tamil and common emoji. Some other scripts and combined emoji may lack glyphs.
+Default limits include 80 questions, 16 photos per submission sharing a 4 MiB limit, 40 megapixels per input and 1,800 px processed edges. Three simultaneous uploads, one PDF at a time, 150 entries, 120 photos, 80 MB compressed input, two million serialized characters and a 90 second worker budget constrain generation. Adjust environment limits and proxy body sizes together. Generate multiple volumes above these limits. Worker threads use an empty environment and limited JS heap. They are not an OS sandbox. The worker receives only stored image buffers. For higher load use a job queue, isolated workers, shared rate limits and migrate to PostgreSQL. PDF fonts target Latin, Tamil and common emoji. Some other scripts and combined emoji may lack glyphs.
 
 ## HTTP API
 
@@ -44,10 +44,10 @@ Calls use the same origin. Send X-Nest with value 1 on mutations and include the
 | GET /api/config | Public limits and contact |
 | GET /api/me?page=1 | Profile, counts, books and latest entries. Friends counted by distinct display name |
 | POST /api/me, DELETE /api/me | Multipart name and optional avatar, or JSON password to delete |
-| POST /api/books, POST /api/books/:id | Multipart title, display, description, dedication, theme index, closed flag, ordered questions with text, required, long and photos. Optional cover. Pass current version for updates |
+| POST /api/books, POST /api/books/:id | Multipart title, display, description, dedication, theme index, closed flag, ordered questions with text, required and long. Optional cover. Pass current version for updates |
 | GET /api/books/:id?page=1, DELETE /api/books/:id | Owner book and entry summaries, or delete |
 | GET /api/s/:id | Public prompts and introduction |
-| POST /api/s/:id | Multipart UUID nonce, version, name, message, consent=true, answers keyed by question ID. Repeat each question ID as file field |
+| POST /api/s/:id | Multipart UUID nonce, version, name, message, consent=true, answers keyed by question ID. Use the photos field for all response images (4 MiB combined) |
 | GET /api/books/:id/entries/:sid | Individual owner-only entry |
 | GET /api/image/:ref | Short-lived signed reference. Private images also require session |
 | GET /api/books/:id/selection | All selectable entry summaries |

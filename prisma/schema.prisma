@@ -77,15 +77,16 @@ model Respondent {
 }
 
 model Submission {
-  id         String     @id @default(cuid())
+  photos     SubmissionPhoto[]
+  id         String            @id @default(cuid())
   bid        String
-  book       Scrapbook  @relation(fields: [bid], references: [id], onDelete: Cascade)
+  book       Scrapbook         @relation(fields: [bid], references: [id], onDelete: Cascade)
   rid        String
-  respondent Respondent @relation(fields: [rid], references: [id], onDelete: Cascade)
+  respondent Respondent        @relation(fields: [rid], references: [id], onDelete: Cascade)
   nonce      String
   message    String
   answers    Answer[]
-  created    DateTime   @default(now())
+  created    DateTime          @default(now())
 
   @@unique([bid, nonce])
   @@index([bid, created])
@@ -123,4 +124,15 @@ model PDFExportJob {
   created   DateTime  @default(now())
 
   @@index([bid])
+}
+
+model SubmissionPhoto {
+  id         String     @id @default(cuid())
+  sid        String
+  submission Submission @relation(fields: [sid], references: [id], onDelete: Cascade)
+  ref        String     @unique
+  position   Int
+  created    DateTime   @default(now())
+
+  @@index([sid, position])
 }

@@ -63,9 +63,10 @@ const limit = (limit, windowMs = 600000) =>
   });
 const max = Number(env.MAX_PHOTOS || 16),
   mb = hosted ? Math.min(4, Number(env.MAX_MB || 4)) : Number(env.MAX_MB || 8),
+  responseMB = Math.min(mb, 4),
   upload = multer({
     limits: {
-      fileSize: mb * 1048576,
+      fileSize: mb * 1048576 + 1, // Multer truncates when the threshold is reached.
       files: max,
       fields: 1,
       fieldSize: 1000000,
@@ -122,18 +123,17 @@ app.get("/api/config", (q, r) =>
     signupReady: !hosted || (!!database && mailReady),
     contact: env.CONTACT,
     mb,
+    responseMB,
     max,
     questions: +env.MAX_QUESTIONS || 80,
   }),
 );
 app.use("/api", limit(1500), async (q, r, next) => {
   if (hosted && !database)
-    return r
-      .status(503)
-      .json({
-        error:
-          "Accounts are unavailable. Connect Prisma Postgres in Vercel and redeploy.",
-      });
+    return r.status(503).json({
+      error:
+        "Accounts are unavailable. Connect Prisma Postgres in Vercel and redeploy.",
+    });
   if (q.cookies.sid) {
     const s = await db.session.findUnique({
       where: { id: digest(q.cookies.sid) },
@@ -213,12 +213,10 @@ app.post("/api/auth/:op", limit(16), async (q, r) => {
     !mailReady &&
     (["signup", "forgot"].includes(op) || (op === "login" && u && !u.verified))
   )
-    return r
-      .status(503)
-      .json({
-        error:
-          "Email verification is unavailable. The site owner must set SMTP_URL and FROM in Vercel.",
-      });
+    return r.status(503).json({
+      error:
+        "Email verification is unavailable. The site owner must set SMTP_URL and FROM in Vercel.",
+    });
   if (op === "forgot") return r.json(u ? await send(u, "reset") : {});
   if (op === "signup") {
     check(
@@ -306,6 +304,7 @@ async function remove(ref) {
 }
 async function save(file, refs) {
   if (!file) return;
+  check(file.size <= mb * 1048576, "File too large");
   check(
     !hosted || env.CLOUDINARY_URL,
     "Photo uploads need Cloudinary configuration.",
@@ -358,6 +357,7 @@ const media = (handler) => async (q, r) => {
 };
 const questions = { orderBy: { position: "asc" } },
   details = {
+    photos: { orderBy: { position: "asc" } },
     respondent: true,
     answers: { orderBy: { position: "asc" }, include: { photos: true } },
   };
@@ -392,9 +392,10 @@ const summary = (s) => ({
   name: s.respondent.name,
   created: s.created,
   count: s.answers.filter((a) => a.text || a.photos.length).length,
-  photos: s.answers.reduce((n, a) => n + a.photos.length, 0),
+  photos: s.answers.reduce((n, a) => n + a.photos.length, s.photos.length),
 });
 const brief = {
+  photos: { select: { id: true } },
   respondent: true,
   answers: { select: { text: true, photos: { select: { id: true } } } },
 };
@@ -446,12 +447,19 @@ app.post(
 async function purge(uid, id) {
   const where = { uid, id },
     books = await db.scrapbook.findMany({ where }),
+    attached = await db.submissionPhoto.findMany({
+      where: { submission: { book: where } },
+    }),
     photos = await db.answerPhoto.findMany({
       where: { answer: { submission: { book: where } } },
     });
   if (id) await db.scrapbook.delete({ where: { uid, id } });
   else await db.user.delete({ where: { id: uid } });
-  for (const ref of [...books.map((b) => b.cover), ...photos.map((p) => p.ref)])
+  for (const ref of [
+    ...books.map((b) => b.cover),
+    ...attached.map((p) => p.ref),
+    ...photos.map((p) => p.ref),
+  ])
     await remove(ref);
 }
 app.delete("/api/me", auth, async (q, r) => {
@@ -476,7 +484,7 @@ const schema = z.object({
         text: str(500),
         long: z.boolean(),
         required: z.boolean(),
-        photos: z.number().int().min(0).max(5),
+        photos: z.number().int().min(0).max(5).default(0),
       }),
     )
     .min(1)
@@ -542,6 +550,7 @@ app.get("/api/books/:id/entries/:sid", async (q, r) => {
     ...summary(s),
     theme: q.book.theme,
     message: s.message,
+    attachments: s.photos.map((p) => link(p.ref, q.user.id)),
     answers: s.answers.map((a) => ({
       question: a.question,
       text: a.text,
@@ -581,32 +590,30 @@ app.post(
     const name = str().parse(b.name),
       message = z.string().max(3000).parse(b.message),
       answers = [];
-    let used = 0;
+    check(
+      q.files.every((f) => f.fieldname === "photos"),
+      "Refresh the page and attach photos at the end.",
+    );
+    check(
+      q.files.reduce((sum, f) => sum + f.size, 0) <= responseMB * 1048576,
+      "Photos must total " + responseMB + " MB or less.",
+    );
     for (const a of book.questions) {
-      const files = q.files.filter((f) => f.fieldname === a.id),
-        text = z
-          .string()
-          .trim()
-          .max(a.long ? 8000 : 300)
-          .parse(b.answers?.[a.id] || "");
+      const text = z
+        .string()
+        .trim()
+        .max(a.long ? 8000 : 300)
+        .parse(b.answers?.[a.id] || "");
       check(!a.required || text, "Please answer the required questions");
-      check(files.length <= a.photos, "Too many photos");
-      used += files.length;
-      const photos = [];
-      for (const f of files) photos.push({ ref: await save(f, refs) });
-      answers.push({
-        question: a.text,
-        qid: a.id,
-        position: a.position,
-        text,
-        photos: { create: photos },
-      });
+      answers.push({ question: a.text, qid: a.id, position: a.position, text });
     }
     check(
-      used === q.files.length &&
-        (used || message.trim() || answers.some((a) => a.text)),
+      q.files.length || message.trim() || answers.some((a) => a.text),
       "Please add a memory",
     );
+    const photos = [];
+    for (const f of q.files)
+      photos.push({ ref: await save(f, refs), position: photos.length });
     await db.$transaction(async (tx) => {
       check(
         await tx.scrapbook.findUnique({
@@ -621,6 +628,7 @@ app.post(
           message,
           respondent: { create: { name, book: { connect: { id: bid } } } },
           answers: { create: answers },
+          photos: { create: photos },
         },
       });
     });
@@ -657,6 +665,7 @@ app.post("/api/books/:id/pdf", limit(12), async (q, r) => {
     check(entries.length === ids.length, "Invalid selection");
     const refs = [
       q.book.cover,
+      ...entries.flatMap((s) => s.photos.map((p) => p.ref)),
       ...entries.flatMap((s) =>
         s.answers.flatMap((a) => a.photos.map((p) => p.ref)),
       ),

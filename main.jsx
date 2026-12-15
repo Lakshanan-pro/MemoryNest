@@ -429,7 +429,7 @@ function Dashboard({ d }) {
     </>
   );
 }
-const question = (text) => ({ text, long: true, required: false, photos: 2 });
+const question = (text) => ({ text, long: true, required: false });
 function Editor({ d }) {
   const [b, set] = state(
       id
@@ -544,17 +544,6 @@ function Editor({ d }) {
                 >
                   <option value="1">Long text</option>
                   <option value="0">Short text</option>
-                </select>
-              </label>
-              <label>
-                Photo limit
-                <select
-                  value={q.photos}
-                  onChange={(e) => update({ ...q, photos: +e.target.value })}
-                >
-                  {[0, 1, 2, 3, 4, 5].map((n) => (
-                    <option key={n}>{n}</option>
-                  ))}
                 </select>
               </label>
               {[
@@ -769,8 +758,124 @@ function Entry({ d }) {
             <p>{d.message}</p>
           </>
         )}
+        {d.attachments?.length > 0 && (
+          <div>
+            <h3>Photos</h3>
+            {d.attachments.map((url, i) => (
+              <a key={url} href={url} target="_blank" rel="noopener">
+                <img src={url} alt={"Open photo " + (i + 1)} />
+              </a>
+            ))}
+          </div>
+        )}
       </div>
     </article>
+  );
+}
+const MB = 1024 * 1024;
+function sizeLabel(bytes) {
+  if (bytes === 0) return "0 MB";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < MB / 10) return (bytes / 1024).toFixed(1) + " KB";
+  return Number((bytes / MB).toFixed(2)) + " MB";
+}
+function ResponsePhotos({ files, set, review, total, limit }) {
+  const [error, report] = state("");
+  const [previews, update] = state([]);
+  effect(() => {
+    const urls = files.map((f) =>
+      f.size <= limit ? URL.createObjectURL(f) : null,
+    );
+    update(urls);
+    return () => urls.forEach((url) => url && URL.revokeObjectURL(url));
+  }, [files, limit]);
+  if (review && !files.length) return null;
+  const remaining = limit - total;
+  function add(e) {
+    const batch = Array.from(e.target.files);
+    e.target.value = "";
+    if (
+      batch.some(
+        (f) => !["image/jpeg", "image/png", "image/webp"].includes(f.type),
+      )
+    )
+      return report("Choose JPG, PNG or WEBP photos.");
+    if (files.length + batch.length > config.max)
+      return report("Choose up to " + config.max + " photos in total.");
+    report("");
+    set([...files, ...batch]);
+  }
+  return (
+    <div className="panel photo-batch">
+      <h3>{review ? "Your photos" : "Upload photos (optional)"}</h3>
+      {!review && (
+        <>
+          <p id="photo-guide">
+            Choose one or more photos up to{" "}
+            <strong>{sizeLabel(limit)} total</strong>.{" "}
+            {limit === 4 * MB &&
+              "For example, four 1 MB photos or one 3 MB photo plus one 1 MB photo."}
+          </p>
+          <p>JPG, PNG or WEBP · Up to {config.max} photos</p>
+          <label className="batch-pick">
+            {files.length ? "Add more photos" : "Choose photos"}
+            <input
+              aria-label="Upload photos"
+              aria-describedby="photo-guide"
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              onChange={add}
+            />
+          </label>
+        </>
+      )}
+      <div role="status">
+        <strong>
+          {sizeLabel(total)} of {sizeLabel(limit)} used
+        </strong>
+        {remaining >= 0 && <> · {sizeLabel(remaining)} left</>}
+      </div>
+      <meter
+        aria-label="Total photo size"
+        min={0}
+        max={limit}
+        value={Math.min(limit, total)}
+      />
+      {remaining < 0 && (
+        <p className="danger" role="alert">
+          Over the limit by {sizeLabel(-remaining)}. Remove a photo to continue.
+        </p>
+      )}
+      {error && !review && (
+        <p role="alert" className="danger">
+          {error}
+        </p>
+      )}
+      {files.map((f, i) => (
+        <div className="file-item" key={i}>
+          {previews[i] && <img src={previews[i]} alt="Photo preview" />}
+          <span>
+            {f.name}
+            <br />
+            <strong>{sizeLabel(f.size)}</strong>
+          </span>
+          {!review && (
+            <button
+              className="plain danger"
+              type="button"
+              aria-label={"Remove " + f.name}
+              onClick={() => {
+                report("");
+                set(files.filter((_, j) => i !== j));
+              }}
+            >
+              Remove
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }
 function Respond({ d }) {
@@ -782,21 +887,22 @@ function Respond({ d }) {
       nonce: crypto.randomUUID(),
       consent: false,
     })),
-    [files, file] = state({}),
+    [files, file] = state([]),
+    total = files.reduce((n, f) => n + f.size, 0),
+    limit = (config.responseMB || 4) * MB,
     [review, show] = state(false),
     [success, done] = state(false);
   if (success) return <h2>Your memories have been added successfully! ❤️</h2>;
   const submit = (e) => {
     e.preventDefault();
-    if (Object.values(files).flat().length > config.max)
-      return notice("Please select up to " + config.max + " photos in total.");
+    if (total > limit) return;
     if (!review) {
       show(true);
       scrollTo(0, 0);
       return;
     }
     run(async () => {
-      await api("/s/" + id, b, files);
+      await api("/s/" + id, b, { photos: files });
       done(true);
       scrollTo(0, 0);
     });
@@ -821,10 +927,6 @@ function Respond({ d }) {
                 aria-label="Leave blank"
                 onChange={(e) => set({ ...b, website: e.target.value })}
               />
-              <p>
-                JPG, PNG or WEBP · {config.mb} MB each · up to {config.max}{" "}
-                photos in total
-              </p>
             </>
           )}
           {d.questions.map((q, i) => (
@@ -834,7 +936,6 @@ function Respond({ d }) {
                 <>
                   <h3>{q.text}</h3>
                   <p>{b.answers[q.id] || "—"}</p>
-                  <Previews files={files[q.id]} />
                 </>
               ) : (
                 <>
@@ -847,14 +948,6 @@ function Respond({ d }) {
                     required={q.required}
                     maxLength={q.long ? 8000 : 300}
                   />
-                  {q.photos > 0 && (
-                    <FileBox
-                      label={"Attach photos (up to " + q.photos + ")"}
-                      limit={q.photos}
-                      files={files[q.id]}
-                      set={(list) => file({ ...files, [q.id]: list })}
-                    />
-                  )}
                 </>
               )}
             </article>
@@ -881,6 +974,13 @@ function Respond({ d }) {
               maxLength={3000}
             />
           )}
+          <ResponsePhotos
+            files={files}
+            set={file}
+            review={review}
+            total={total}
+            limit={limit}
+          />
           <label>
             <input
               type="checkbox"
@@ -891,7 +991,9 @@ function Respond({ d }) {
             I have permission to share this material. The owner can keep my
             answers and photos and include them in downloaded books.
           </label>
-          <button>{review ? "Submit memories" : "Review answers"}</button>
+          <button disabled={total > limit}>
+            {review ? "Submit memories" : "Review answers"}
+          </button>
         </form>
       )}
     </>

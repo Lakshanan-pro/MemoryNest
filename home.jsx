@@ -198,7 +198,7 @@ export function Home({ show, source }) {
             [
               Camera,
               "More than words",
-              "Attach photos to individual stories and revisit them in full size.",
+              "Add photos at the end of your response and revisit them in full size.",
             ],
             [
               LockKeyhole,
