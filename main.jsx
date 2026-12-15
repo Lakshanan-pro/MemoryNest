@@ -1012,9 +1012,8 @@ function Respond({ d }) {
       ) : (
         <form onSubmit={submit} {...design(d.theme)}>
           <p>
-            Only the scrapbook owner can view responses through the site. New
-            responses are stored without end-to-end encryption and may be
-            accessible to site administrators.
+            The scrapbook owner can view and download your response. MemoryNest
+            stores it without end-to-end encryption.
           </p>
           {review ? (
             <h3>Review your memories, {b.name}</h3>
@@ -1220,8 +1219,8 @@ function Info({ title, close }) {
         <p>
           We use a session cookie for seven days. Your name, email, password
           hash and scrapbook entries are stored to run this service. New
-          responses are not end-to-end encrypted. Administrators with storage
-          access may be able to read them. Previously encrypted memories still
+          responses are stored in readable form on our servers.
+          Previously encrypted memories still
           require the owner's saved recovery code, cached in this tab until
           logout. Cloudinary stores photos. PDFs are generated locally. Anyone
           with the link can see your cover and prompts. Owners can download

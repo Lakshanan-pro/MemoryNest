@@ -44,7 +44,7 @@ const faq = [
   ],
   [
     "Who can read the responses?",
-    "Only the owner can browse responses through the site. Administrators with storage access may be able to read new responses. Your shared link shows your cover, introduction and questions.",
+    "You can view and download responses from your dashboard. Friends who open your link can see your cover, introduction and questions, but they can’t see other responses. New responses are stored without end-to-end encryption.",
   ],
   [
     "Can I change my questions later?",
