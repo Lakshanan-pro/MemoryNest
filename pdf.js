@@ -103,7 +103,9 @@ function page() {
     .fontSize(10)
     .fillColor(dark ? paper : ink)
     .text(
-      jacket ? "K E E P S A K E" : "M E M O R Y N E S T     /     " + theme,
+      jacket
+        ? "M O M E N T S    T H A T    S T A Y"
+        : "M E M O R Y N E S T     /     " + theme,
       57,
       51,
       { lineBreak: false },

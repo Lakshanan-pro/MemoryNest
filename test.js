@@ -184,7 +184,7 @@ try {
   await (await download).saveAs(file);
   assert.deepEqual(fs.readFileSync(file), await result.body());
   const text = exec("pdftotext", [file, "-"]).toString();
-  assert.match(text.replace(/\s/g, ""), /KEEPSAKE/);
+  assert.match(text.replace(/\s/g, ""), /MOMENTSTHATSTAY/);
   for (const word of ["ArunStory", "PriyaStory", "DivyaStory", "FinalLine"])
     assert(text.includes(word), word);
   assert(!text.includes("Kavin"));
@@ -240,7 +240,7 @@ try {
     .getByRole("heading", { name: "Choose your scrapbook theme" })
     .waitFor();
   await guest.getByRole("button", { name: "Spooky Nights" }).click();
-  await guest.getByText("Keepsake", { exact: true }).waitFor();
+  await guest.getByText("Moments That Stay", { exact: true }).waitFor();
   await guest.getByRole("button", { name: "Create scrapbook" }).click();
   await guest.getByText("Share Scrapbook").click();
   const share = await guest.getByLabel("Share link").inputValue();

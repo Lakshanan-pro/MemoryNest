@@ -48,7 +48,7 @@ export function Cover({ b }) {
     <article {...design(t)}>
       <div className="jacket">
         <div>
-          <div className="kicker">Keepsake</div>
+          <div className="kicker">Moments That Stay</div>
           <h2>{b.title || "Our story"}</h2>
           <strong>By {b.display || "you"}</strong>
           {b.description && <p>{b.description}</p>}
@@ -69,7 +69,12 @@ export function Cover({ b }) {
   );
 }
 const stories = [
-  ["friends", "School Days Forever", "A scrapbook by Maya", "Keepsake"],
+  [
+    "friends",
+    "School Days Forever",
+    "A scrapbook by Maya",
+    "Moments That Stay",
+  ],
   [
     "laugh",
     "The last bus home",
