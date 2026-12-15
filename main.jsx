@@ -656,12 +656,28 @@ function Reader({ book, close }) {
     </div>
   );
 }
+function invitation(display, title) {
+  return `Hey! It's ${display} here. 💖
+I'm creating a little scrapbook called ${title} and I'd love for you to be a part of it!
+Share our favourite memories, funny moments and a few heartfelt words for me. 🫶
+
+📖 Add your memories here:
+🔗`;
+}
 function Manage({ d }) {
   const [reading, open] = state(false);
   const [share, toggle] = state(false),
     [copied, copy] = state(false),
     url = location.origin + "/s/" + id,
-    msg = encodeURIComponent("Add a memory to " + d.title + " " + url);
+    text = invitation(d.display, d.title),
+    message = text + " " + url,
+    whatsapp = invitation(d.display, "*" + d.title + "*") + " " + url;
+  function copyShare(kind, value) {
+    run(async () => {
+      await navigator.clipboard.writeText(value);
+      copy(kind);
+    });
+  }
   if (reading) return <Reader book={d} close={() => open(false)} />;
   return (
     <>
@@ -684,6 +700,28 @@ function Manage({ d }) {
       </div>
       {share && (
         <article>
+          <h3>Your invitation</h3>
+          <p>{message}</p>
+          <div className="row">
+            <button onClick={() => copyShare("invitation", message)}>
+              {copied === "invitation"
+                ? "Invitation copied!"
+                : "Copy invitation"}
+            </button>
+            <a href={"https://wa.me/?text=" + encodeURIComponent(whatsapp)}>
+              WhatsApp
+            </a>
+            <a href={"mailto:?body=" + encodeURIComponent(message)}>Email</a>
+            {navigator.share && (
+              <button
+                onClick={() =>
+                  run(() => navigator.share({ url, text, title: d.title }))
+                }
+              >
+                More
+              </button>
+            )}
+          </div>
           <input
             aria-label="Share link"
             readOnly
@@ -691,27 +729,9 @@ function Manage({ d }) {
             onFocus={(e) => e.target.select()}
           />
           <div className="row">
-            <button
-              onClick={() =>
-                run(async () => {
-                  await navigator.clipboard.writeText(url);
-                  copy(true);
-                })
-              }
-            >
-              {copied ? "Copied!" : "Copy link"}
+            <button className="soft" onClick={() => copyShare("link", url)}>
+              {copied === "link" ? "Link copied!" : "Copy link"}
             </button>
-            <a href={"https://wa.me/?text=" + msg}>WhatsApp</a>
-            <a href={"mailto:?body=" + msg}>Email</a>
-            {navigator.share && (
-              <button
-                onClick={() =>
-                  run(() => navigator.share({ url, title: d.title }))
-                }
-              >
-                More
-              </button>
-            )}
             <a href={url}>Open form</a>
           </div>
         </article>
@@ -883,7 +903,29 @@ function Respond({ d }) {
     limit = (config.responseMB || 4) * MB,
     [review, show] = state(false),
     [success, done] = state(false);
-  if (success) return <h2>Your memories have been added successfully! ❤️</h2>;
+  if (success)
+    return (
+      <div className="narrow sent-memory">
+        <h2 role="status">Your memories have been added successfully! ❤️</h2>
+        <p>
+          Thank you for being part of <strong>{d.title}</strong>.
+        </p>
+        <article className="panel">
+          <Sticker t={d.theme} n={3} />
+          <h3>Want your own scrapbook?</h3>
+          <p>
+            Create an account, pick a theme, and share your link with friends.
+            Collect their stories and photos in a book you can keep forever.
+          </p>
+          <a className="btn" href="/signup">
+            Create my scrapbook
+          </a>
+          <p>
+            Already have an account? <a href="/login">Log in</a>
+          </p>
+        </article>
+      </div>
+    );
   const submit = (e) => {
     e.preventDefault();
     if (total > limit) return;

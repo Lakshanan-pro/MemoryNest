@@ -173,10 +173,18 @@ try {
     );
   }
   await p.getByText("Share Scrapbook").click();
+  const wa = new URL(
+    await p.getByText("WhatsApp").getAttribute("href"),
+  ).searchParams.get("text");
+  assert(wa.startsWith("Hey! It's Alex here. 💖"));
+  assert(wa.includes("called *Test* and I'd love"));
+  assert(wa.endsWith("🔗 " + url + s));
+  const email = new URL(
+    await p.getByText("Email", { exact: true }).getAttribute("href"),
+  ).searchParams.get("body");
+  assert.equal(email, wa.replace("*Test*", "Test"));
   assert(
-    (await p.getByText("WhatsApp").getAttribute("href")).includes(
-      encodeURIComponent(url + s),
-    ),
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await p.getByText("Download as Book").click();
   await p.waitForSelector(".choose");
@@ -288,8 +296,17 @@ try {
   await friend.locator("input[type=checkbox]").check();
   await friend.getByText("Review answers").click();
   assert.equal(await friend.locator(".file-item").count(), 4);
+  assert.equal(await friend.getByText("Want your own scrapbook?").count(), 0);
   await friend.getByText("Submit memories").click();
   await friend.getByText(/added successfully/).waitFor();
+  await friend.getByText("Want your own scrapbook?").waitFor();
+  assert(
+    await friend.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await friend.getByRole("link", { name: "Create my scrapbook" }).click();
+  await friend.waitForURL(url + "/signup");
   await guest.reload();
   await guest.getByText("Read album").click();
   await guest.getByText("Next →").click();
