@@ -118,6 +118,7 @@ app.get("/api/config", (q, r) =>
     source: !prod && env.SOURCE_ARCHIVE === "1",
     preview,
     hosted,
+    databaseReady: !hosted || !!database,
     signupReady: !hosted || (!!database && mailReady),
     contact: env.CONTACT,
     mb,

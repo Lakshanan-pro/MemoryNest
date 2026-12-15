@@ -120,6 +120,21 @@ function Auth() {
     if (result.signedIn) go("/dashboard");
     else done(result);
   }
+  if (["signup", "forgot"].includes(route) && config.signupReady === false) {
+    return (
+      <section className="panel narrow">
+        <h2>{labels[route]}</h2>
+        <p role="status">
+          {route === "signup" ? "New registrations" : "Password resets"} are
+          temporarily unavailable.
+          {config.databaseReady
+            ? " Verification email is still being set up."
+            : " The account database is still being connected."}
+        </p>
+        <a href="/login">Back to login</a>
+      </section>
+    );
+  }
   return (
     <form
       className="panel narrow"
@@ -129,12 +144,6 @@ function Auth() {
       }}
     >
       <h2>{labels[route]}</h2>
-      {route === "signup" && config.signupReady === false && (
-        <p role="status">
-          Registration is temporarily unavailable while the site owner connects
-          the database and verification email service.
-        </p>
-      )}
       {result?.preview ||
       (config.preview && ["forgot", "verify", "reset"].includes(route)) ? (
         <>
@@ -1034,7 +1043,11 @@ function App() {
               style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
             >
               {labels[route] ? (
-                <Auth />
+                config.questions ? (
+                  <Auth />
+                ) : (
+                  <p>Loading account settings…</p>
+                )
               ) : !d ? null : route === "s" ? (
                 <Respond d={d} />
               ) : route === "new" || action === "edit" ? (
