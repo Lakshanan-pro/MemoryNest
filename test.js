@@ -94,6 +94,7 @@ try {
     answers: { [qid]: "Testing" },
     version: 1,
   };
+  await call(s, { ...sample, consent: false }, 400, [], true);
   await call(s, sample, 400, [["photos", Buffer.from("invalid")]], true);
   for (const [i, name] of ["Arun", "Priya", "Kavin", "Divya"].entries()) {
     const b = {
@@ -293,7 +294,15 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
-  await friend.locator("input[type=checkbox]").check();
+  const permission = friend.locator("input[type=checkbox]");
+  assert(await permission.isChecked());
+  await permission.uncheck();
+  await friend.getByText("Review answers").click();
+  assert(!(await permission.isChecked()));
+  assert(await friend.getByText("Submit memories").isDisabled());
+  await friend.getByText("Edit answers").click();
+  assert(!(await permission.isChecked()));
+  await permission.check();
   await friend.getByText("Review answers").click();
   assert.equal(await friend.locator(".file-item").count(), 4);
   assert.equal(await friend.getByText("Want your own scrapbook?").count(), 0);

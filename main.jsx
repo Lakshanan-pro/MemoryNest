@@ -896,7 +896,7 @@ function Respond({ d }) {
       answers: {},
       version: d.version,
       nonce: crypto.randomUUID(),
-      consent: false,
+      consent: true,
     })),
     [files, file] = state([]),
     total = files.reduce((n, f) => n + f.size, 0),
@@ -1017,14 +1017,20 @@ function Respond({ d }) {
           <label>
             <input
               type="checkbox"
-              required
+              required={review}
               checked={b.consent}
               onChange={() => set({ ...b, consent: !b.consent })}
             />{" "}
             I have permission to share this material. The owner can keep my
             answers and photos and include them in downloaded books.
           </label>
-          <button disabled={total > limit}>
+          {!b.consent && (
+            <p role="status" className="danger">
+              Your response won’t be sent without permission. Check the box to
+              allow the owner to receive your memories.
+            </p>
+          )}
+          <button disabled={total > limit || (review && !b.consent)}>
             {review ? "Submit memories" : "Review answers"}
           </button>
         </form>
