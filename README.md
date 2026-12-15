@@ -44,7 +44,7 @@ Calls use the same origin. Send X-Nest with value 1 on mutations and include the
 | GET /api/config | Public limits and contact |
 | GET /api/me?page=1 | Profile, counts, books and latest entries. Friends counted by distinct display name |
 | POST /api/me, DELETE /api/me | Multipart name and optional avatar, or JSON password to delete |
-| POST /api/books, POST /api/books/:id | Multipart title, display, description, dedication, theme index, closed flag, ordered questions with text, required and long. Optional cover. Pass current version for updates |
+| POST /api/books, POST /api/books/:id | Multipart title, display, description, theme index, closed flag, ordered questions with text, required and long. Optional cover. Pass current version for updates |
 | GET /api/books/:id?page=1, DELETE /api/books/:id | Owner book and entry summaries, or delete |
 | GET /api/s/:id | Public prompts and introduction |
 | POST /api/s/:id | Multipart UUID nonce, version, name, message, consent=true, answers keyed by question ID. Use the photos field for all response images (4 MiB combined) |

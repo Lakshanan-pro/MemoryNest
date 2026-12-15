@@ -193,7 +193,7 @@ export function Home({ show, source }) {
             [
               Palette,
               "Make it personal",
-              "Seven illustrated themes, custom questions and a dedication in your own words.",
+              "Seven illustrated themes, custom questions and your own cover photo.",
             ],
             [
               Camera,

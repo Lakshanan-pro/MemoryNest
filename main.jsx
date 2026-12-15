@@ -438,7 +438,6 @@ function Editor({ d }) {
             title: "",
             display: d.name,
             description: "",
-            dedication: "",
             theme: 0,
             closed: false,
             questions: suggestions.slice(0, 3).map(question),
@@ -488,14 +487,6 @@ function Editor({ d }) {
           area
           required={false}
           maxLength={1500}
-        />
-        <Field
-          {...props}
-          label="Book dedication (optional, PDF only)"
-          k="dedication"
-          area
-          required={false}
-          maxLength={2000}
         />
         {b.cover && <img src={b.cover} alt="Current cover" />}
         <FileBox

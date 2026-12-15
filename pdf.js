@@ -216,11 +216,6 @@ else {
 }
 if (num === 1 && y < 640) y += 28;
 write("Collected by " + b.display, 19, true, true);
-if (b.dedication) {
-  page();
-  write("A dedication", 29, true);
-  write(b.dedication, 16);
-}
 if (entries.length >= 3) {
   page();
   write("Inside this book", 28, true);

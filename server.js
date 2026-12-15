@@ -364,6 +364,7 @@ const questions = { orderBy: { position: "asc" } },
 const view = (b) => ({
   ...b,
   uid: undefined,
+  dedication: undefined,
   cover: link(b.cover, "public"),
   questions: b.questions?.map(({ id, text, long, required, photos }) => ({
     id,
@@ -475,7 +476,6 @@ const schema = z.object({
   title: str(120),
   display: str(),
   description: z.string().max(1500),
-  dedication: z.string().max(2000),
   closed: z.boolean(),
   theme: z.number().int().min(0).max(6),
   questions: z
@@ -521,7 +521,7 @@ app.post(
             questions: { deleteMany: {}, ...data.questions },
           },
         })
-      : await db.scrapbook.create({ data: { ...data, uid: q.user.id } });
+      : await db.scrapbook.create({ data: { ...data, dedication: "", uid: q.user.id } });
     if (old && data.cover) await remove(old.cover);
     r.json({ id: result.id });
   }),
@@ -564,7 +564,7 @@ app.get("/api/s/:id", async (q, r) => {
     include: { questions },
   });
   check(b, "This scrapbook is unavailable", 404);
-  r.json({ ...view(b), dedication: undefined });
+  r.json(view(b));
 });
 app.post(
   "/api/s/:id",

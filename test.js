@@ -72,7 +72,6 @@ try {
     display: "Alex",
     title: "Test",
     description: "Hello",
-    dedication: "",
     theme: 0,
     closed: false,
     questions: [
@@ -199,6 +198,7 @@ try {
   await (await download).saveAs(file);
   assert.deepEqual(fs.readFileSync(file), await result.body());
   const text = exec("pdftotext", [file, "-"]).toString();
+  assert.doesNotMatch(text, /A dedication/i);
   assert.match(text.replace(/\s/g, ""), /MOMENTSTHATSTAY/);
   for (const word of ["ArunStory", "PriyaStory", "DivyaStory", "FinalLine"])
     assert(text.includes(word), word);
@@ -251,6 +251,7 @@ try {
   await guest.getByRole("button", { name: "Log In" }).click();
   await guest.getByText("Create scrapbook").click();
   await guest.getByLabel("Scrapbook title").fill("Best friends");
+  assert.equal(await guest.getByLabel(/dedication/i).count(), 0);
   await guest
     .getByRole("heading", { name: "Choose your scrapbook theme" })
     .waitFor();
