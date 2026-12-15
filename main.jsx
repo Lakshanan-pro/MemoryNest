@@ -1,17 +1,4 @@
-import {
-  makeBox,
-  unlock,
-  remember,
-  resume,
-  lock,
-  fingerprint,
-  encryptEntry,
-  decryptEntry,
-  checkedImage,
-  fetchMedia,
-  photoLinks,
-  release,
-} from "./vault";
+import { unlock, remember, resume, lock, decryptEntry, release } from "./vault";
 import { makeBook } from "./book-client";
 import { Sample, Cover, Choices, Sticker, design } from "./album";
 import React, { useState as state, useEffect as effect, useRef } from "react";
@@ -351,6 +338,7 @@ function Summary({ s }) {
     <>
       {s.name} · {s.count} {s.count === 1 ? "answer" : "answers"} · {s.photos}{" "}
       {s.photos === 1 ? "photo" : "photos"}
+      {s.encrypted ? " · Encrypted" : ""}
     </>
   );
 }
@@ -370,171 +358,60 @@ function Cards({ list }) {
     <p>Share your link to collect your first memory.</p>
   );
 }
-function KeySetup({ box, ready }) {
-  const [pending, save] = state(null),
-    [value, type] = state(""),
-    [saved, confirm] = state(false);
-  const code = pending?.code;
-  const [copied, mark] = state(false);
+
+// Only existing encrypted responses can request an old recovery code.
+let askCode;
+async function openEntry(entry) {
+  if (!entry.ephemeral) return entry;
+  const { box } = await api("/keys");
+  if (!box) throw Error("The key for this older response is unavailable.");
+  if (!(await resume(box)))
+    await new Promise((resolve) => askCode({ box, resolve }));
+  return decryptEntry(entry);
+}
+function ArchiveDialog({ request, clear }) {
+  const dialog = useRef();
+  const [error, report] = state("");
+  effect(() => {
+    dialog.current.showModal();
+  }, []);
   return (
-    <form
-      className="panel narrow vault"
-      onSubmit={(e) => {
+    <dialog
+      ref={dialog}
+      onCancel={(e) => {
         e.preventDefault();
-        run(async () => {
-          if (!box && !pending) {
-            save(await makeBox());
-            return;
-          }
-          const secret = value.trim();
-          if (!box && (!saved || secret !== code))
-            throw Error(
-              "Save your recovery code and enter it exactly as shown.",
-            );
-          const selected = box || pending.box;
-          await unlock(selected, secret);
-          remember(secret);
-          if (!box) await api("/keys", selected);
-          type("");
-          save(null);
-          await ready(selected);
-        });
+        go(path);
       }}
     >
-      <h2>{box ? "Unlock your memories" : "Protect your memories"}</h2>
-      {box ? (
-        <p>
-          Enter the recovery code you saved when you set up encryption. This
-          unlocks your responses in this tab. Your login password cannot replace
-          this code.
-        </p>
-      ) : (
-        <>
-          <p>
-            Friends’ answers, personal notes and photos are encrypted before
-            they leave their device. One recovery code unlocks all your
-            scrapbooks.
-          </p>
-          <p>
-            <strong>Save it in your password manager.</strong> You’ll need it
-            again in a new tab or on another device. We can’t restore it, even
-            if you reset your password.
-          </p>
-          {code && (
-            <>
-              <label>
-                Your recovery code
-                <textarea
-                  readOnly
-                  spellCheck={false}
-                  value={code}
-                  onFocus={(e) => e.target.select()}
-                />
-              </label>
-              <button
-                type="button"
-                className="soft"
-                onClick={() =>
-                  run(async () => {
-                    await navigator.clipboard.writeText(code);
-                    mark(true);
-                  })
-                }
-              >
-                {copied ? "Code copied" : "Copy recovery code"}
-              </button>
-              <label>
-                <input
-                  required
-                  type="checkbox"
-                  checked={saved}
-                  onChange={(e) => confirm(e.target.checked)}
-                />{" "}
-                I saved my code somewhere safe.
-              </label>
-            </>
-          )}
-        </>
-      )}
-      {(box || code) && (
-        <label>
-          {box ? "Recovery code" : "Confirm recovery code"}
-          <input
-            type="password"
-            autoComplete="off"
-            spellCheck="false"
-            required
-            value={value}
-            onChange={(e) => type(e.target.value)}
-          />
-        </label>
-      )}
-      <button>
-        {box ? "Unlock" : code ? "Enable encryption" : "Generate recovery code"}
-      </button>
-      <p>
-        Never share the code with friends. They only need your invitation link.
-        You can lock this tab from your dashboard.
-      </p>
-    </form>
-  );
-}
-function Legacy({ d }) {
-  const [status, setStatus] = state("");
-  if (!d.legacy) return null;
-  return (
-    <div className="panel">
-      <h3>Protect older responses</h3>
-      <p>
-        {d.legacy} older {d.legacy === 1 ? "response is" : "responses are"}{" "}
-        still readable on the server. Encrypting replaces these copies one at a
-        time. Older backups and downloaded PDFs may still contain the originals.
-      </p>
-      <button
-        onClick={() =>
-          run(async () => {
-            if (
-              !confirm(
-                "Make sure your recovery code is saved. Replace the older responses with encrypted copies?",
-              )
-            )
-              return;
-            const pending = (await api(path + "/selection")).filter(
-              (s) => !s.encrypted,
-            );
-            for (const [i, row] of pending.entries()) {
-              setStatus(
-                "Encrypting " + (i + 1) + " of " + pending.length + "…",
-              );
-              const target = path + "/entries/" + row.id;
-              const entry = await api(target);
-              if (entry.ephemeral) continue;
-              const files = [];
-              for (const url of photoLinks(entry))
-                files.push(await checkedImage(await fetchMedia(url)));
-              const answers = Object.fromEntries(
-                entry.answers.map((a) => [a.qid, a.text]),
-              );
-              const { data, photos } = await encryptEntry(
-                d.pub,
-                d.id,
-                { nonce: entry.nonce, message: entry.message, answers },
-                files,
-                true,
-              );
-              await api(target + "/encrypt", data, { photos });
-            }
-            location.reload();
-          }).finally(() => setStatus(""))
-        }
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const code = e.currentTarget.elements.code.value;
+          try {
+            await unlock(request.box, code);
+            remember(code);
+            clear();
+            request.resolve();
+          } catch (err) {
+            report(err.message);
+          }
+        }}
       >
-        Encrypt older responses
-      </button>
-      <p role="status">{status}</p>
-    </div>
+        <h3>Open an older response</h3>
+        <p>
+          This memory was encrypted when it was submitted. Enter the original
+          recovery code to open it in this tab.
+        </p>
+        <label>
+          Recovery code
+          <input name="code" type="password" autoComplete="off" required />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button>Unlock</button> <a href={path}>Back to scrapbook</a>
+      </form>
+    </dialog>
   );
 }
-
 function Dashboard({ d }) {
   const [u, set] = state(d),
     [avatar, file] = state([]);
@@ -583,31 +460,6 @@ function Dashboard({ d }) {
           profile
         </a>
       </div>
-      {!d.secured ? (
-        <div className="panel">
-          <h3>Protect your scrapbooks</h3>
-          <p>
-            Set up encryption to accept new responses. Existing links are paused
-            until setup. Open each book afterwards to protect older responses.
-          </p>
-          <a className="btn" href="/security">
-            Set up encryption
-          </a>
-        </div>
-      ) : (
-        <div className="row">
-          <span>New responses are encrypted</span>
-          <button
-            className="soft"
-            onClick={() => {
-              lock();
-              go("/security");
-            }}
-          >
-            Lock this tab
-          </button>
-        </div>
-      )}
       <div className="panel row spread">
         {d.total} scrapbooks{" "}
         <span title="Distinct display names">{d.friends} friends</span>
@@ -835,7 +687,7 @@ function Reader({ book, close }) {
       const next =
         j < 0
           ? null
-          : await decryptEntry(await api(path + "/entries/" + list[j].id));
+          : await openEntry(await api(path + "/entries/" + list[j].id));
       show(next);
       jump(j);
       top.current?.scrollIntoView();
@@ -879,7 +731,7 @@ function Manage({ d }) {
   const [reading, open] = state(false);
   const [share, toggle] = state(false),
     [copied, copy] = state(false),
-    url = location.origin + "/s/" + id + "#" + d.pin,
+    url = location.origin + "/s/" + id,
     text = invitation(d.display, d.title),
     message = text + " " + url,
     whatsapp = invitation(d.display, "*" + d.title + "*") + " " + url;
@@ -893,7 +745,6 @@ function Manage({ d }) {
   return (
     <>
       <Cover b={d} />
-      <Legacy d={d} />
       <div className="row">
         {d.total > 0 && (
           <button className="soft" onClick={() => open(true)}>
@@ -964,9 +815,6 @@ function Entry({ d }) {
         <Sticker t={d.theme} n={3} place="corner" />
         <div className="kicker">From the pages of friendship</div>
         <h2>{d.name}</h2>
-        {!d.ephemeral && (
-          <p>Older response. Open this scrapbook to encrypt it.</p>
-        )}
         {new Date(d.created).toLocaleString()}
         {d.answers.map((a, i) => (
           <div key={i}>
@@ -1151,9 +999,7 @@ function Respond({ d }) {
       return;
     }
     run(async () => {
-      for (const f of files) await checkedImage(f);
-      const sealed = await encryptEntry(d.pub, id, b, files);
-      await api("/s/" + id, sealed.data, { photos: sealed.photos });
+      await api("/s/" + id, b, { photos: files });
       done(true);
       scrollTo(0, 0);
     });
@@ -1161,18 +1007,14 @@ function Respond({ d }) {
   return (
     <>
       <Cover b={d} />
-      {!d.pub && !d.closed ? (
-        <p>
-          New responses are paused until the owner sets up encryption. Please
-          ask them to open their MemoryNest dashboard.
-        </p>
-      ) : d.closed ? (
+      {d.closed ? (
         <p>Submissions are closed.</p>
       ) : (
         <form onSubmit={submit} {...design(d.theme)}>
           <p>
-            Answers, personal messages and photos are encrypted on this device.
-            Your display name is visible to the owner and the service.
+            Only the scrapbook owner can view responses through the site. New
+            responses are stored without end-to-end encryption and may be
+            accessible to site administrators.
           </p>
           {review ? (
             <h3>Review your memories, {b.name}</h3>
@@ -1295,6 +1137,7 @@ function Export({ d }) {
             d,
             all.filter((row) => ids.includes(row.id)).map((row) => row.id),
             api,
+            openEntry,
           ),
         );
       set(url);
@@ -1377,18 +1220,14 @@ function Info({ title, close }) {
         <p>
           We use a session cookie for seven days. Your name, email, password
           hash and scrapbook entries are stored to run this service. New
-          answers, messages and response photos are encrypted on the sender’s
-          device and unlocked in the owner’s browser. Display names, account
-          information, questions, covers and submission metadata remain visible
-          to the service. Cloudinary stores encrypted response photos and
-          ordinary profile and cover images. Older responses remain readable
-          until their owner encrypts them. A recovery code stays in this tab’s
-          session storage until locked or logged out. Use only a trusted
-          browser. PDFs are generated locally. Anyone with the link can see your
-          cover and prompts. Owners can download responses and delete books or
-          accounts. Entries remain until deletion. Backup copies may persist for
-          30 days. Downloaded copies are controlled by the owner. Contact us for
-          privacy requests.
+          responses are not end-to-end encrypted. Administrators with storage
+          access may be able to read them. Previously encrypted memories still
+          require the owner's saved recovery code, cached in this tab until
+          logout. Cloudinary stores photos. PDFs are generated locally. Anyone
+          with the link can see your cover and prompts. Owners can download
+          responses and delete books or accounts. Entries remain until deletion.
+          Backup copies may persist for 30 days. Downloaded copies are
+          controlled by the owner. Contact us for privacy requests.
         </p>
       ) : title === "Terms of Service" ? (
         <p>
@@ -1420,8 +1259,10 @@ function App() {
     );
   notice = err;
   loading = load;
-  const [gate, setGate] = state(null);
-  async function loadPage(box) {
+
+  const [request, setRequest] = state(null);
+  askCode = setRequest;
+  async function loadPage() {
     const result = await api(
       (route === "s"
         ? "/s/" + id
@@ -1431,33 +1272,12 @@ function App() {
         "?page=" +
         page,
     );
-    if (route === "s" && result.pub) {
-      const pin = location.hash.slice(1);
-      if (pin && pin !== (await fingerprint(result.pub)))
-        throw Error(
-          "The encryption key doesn’t match this invitation. Ask the owner for a new link.",
-        );
-    }
-    if (box) {
-      result.pub = box.pub;
-      result.pin = await fingerprint(box.pub);
-    }
-    set(action === "entry" ? await decryptEntry(result) : result);
-    setGate(null);
+    set(action === "entry" ? await openEntry(result) : result);
   }
   effect(() => {
     run(async () => {
       config = await api("/config");
-      if (!route || labels[route]) return;
-      if (["books", "new", "security"].includes(route)) {
-        const keys = await api("/keys");
-        if (!(await resume(keys.box))) {
-          setGate(keys);
-          return;
-        }
-        return loadPage(keys.box);
-      }
-      await loadPage();
+      if (route && !labels[route]) await loadPage();
     });
   }, []);
   const privatePage = route && route !== "s" && !labels[route];
@@ -1503,8 +1323,6 @@ function App() {
                 ) : (
                   <p>Loading account settings…</p>
                 )
-              ) : gate ? (
-                <KeySetup box={gate.box} ready={loadPage} />
               ) : !d ? null : route === "s" ? (
                 <Respond d={d} />
               ) : route === "new" || action === "edit" ? (
@@ -1526,6 +1344,9 @@ function App() {
         <Sample close={() => show("")} />
       ) : (
         info && <Info title={info} close={() => show("")} />
+      )}
+      {request && (
+        <ArchiveDialog request={request} clear={() => setRequest(null)} />
       )}
       {busy !== null && (
         <progress aria-label="Loading" value={busy || undefined} />

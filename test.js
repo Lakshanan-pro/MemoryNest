@@ -1,10 +1,3 @@
-import {
-  makeBox,
-  unlock,
-  encryptEntry,
-  decryptEntry,
-  fingerprint,
-} from "./vault.js";
 import { spawn, execFileSync as exec } from "node:child_process";
 import fs from "node:fs";
 import assert from "node:assert/strict";
@@ -45,11 +38,7 @@ try {
       body = new FormData();
       body.append("data", JSON.stringify(data));
       for (const [key, buf] of files)
-        body.append(
-          key,
-          new Blob([buf], { type: "application/octet-stream" }),
-          "a.jpg",
-        );
+        body.append(key, new Blob([buf], { type: "image/jpeg" }), "a.jpg");
     } else if (data) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(data);
@@ -79,13 +68,6 @@ try {
     await call("/auth/login", u);
   }
   await register(user);
-  const { box, code } = await makeBox();
-  await assert.rejects(unlock(box, (await makeBox()).code));
-  await unlock(box, code);
-  await call("/keys", null, 401, null, true);
-  await call("/keys", box);
-  await call("/keys", box, 409);
-  assert.deepEqual((await call("/keys")).box, box);
   const data = {
     display: "Alex",
     title: "Test",
@@ -102,12 +84,7 @@ try {
   const s = "/s/" + id,
     book = await call(s, null, 200, null, true),
     qid = book.questions[0].id;
-  assert(
-    !book.uid &&
-      !book.entries &&
-      book.pub === box.pub &&
-      !JSON.stringify(book).includes(box.wrapped),
-  );
+  assert(!book.uid && !book.entries);
   await call(path, null, 401, null, true);
   const sample = {
     name: "Test",
@@ -138,30 +115,22 @@ try {
     })
       .jpeg()
       .toBuffer();
-    const image = i === 0 ? Buffer.concat([buf], 4 * 1048576) : buf;
-    const sealed = await encryptEntry(
-      book.pub,
-      id,
-      b,
-      [new Blob([image])],
-      true,
-    );
     if (i === 0) {
-      await call(s, { ...sealed.data, answers: b.answers }, 400, [], true);
       await call(
         s,
-        sealed.data,
+        b,
         400,
         [
           ["photos", Buffer.alloc(3 * 1048576)],
-          ["photos", Buffer.alloc(1048700)],
+          ["photos", Buffer.alloc(1048577)],
         ],
         true,
       );
       await call(s, b, 400, [[qid, buf]], true);
     }
-    await call(s, sealed.data, 200, [["photos", sealed.photos[0]]], true);
-    await call(s, sealed.data, 200, [], true);
+    const image = i === 0 ? Buffer.concat([buf], 4 * 1048576) : buf;
+    await call(s, b, 200, [["photos", image]], true);
+    await call(s, b, 200, [], true);
   }
   assert.equal((await call(path)).total, 4);
   await call(
@@ -177,19 +146,14 @@ try {
   const entries = await call(path + "/selection");
   assert.equal(entries.length, 4);
   const detail = await call(path + "/entries/" + entries[0].id);
+  assert.equal(detail.ephemeral, null);
+  assert(detail.answers[0].text.includes("Story"));
   assert.equal(detail.answers[0].question, "Original question");
   assert.equal((await fetch(url + detail.attachments[0])).status, 403);
   const ids = entries.filter((e) => e.name !== "Kavin").map((e) => e.id);
   await call(path + "/pdf", { ids }, 410);
-  assert(!JSON.stringify(detail).includes("Story"));
-  assert(
-    (
-      await decryptEntry({ ...detail, attachments: [] })
-    ).answers[0].text.includes("Story"),
-  );
-  await assert.rejects(
-    decryptEntry({ ...detail, nonce: crypto.randomUUID(), attachments: [] }),
-  );
+  await call("/keys", {}, 404);
+  await call(s, { ...sample, ephemeral: "obsolete" }, 400, [], true);
   console.log(
     "Auth, unique links, private uploads, snapshots and duplicates passed",
   );
@@ -198,16 +162,11 @@ try {
     args: ["--no-sandbox"],
   });
   const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  p.setDefaultTimeout(20000);
-  p.on("console", (m) => console.log(m.text().slice(0, 180)));
+  p.setDefaultTimeout(30000);
   p.on("pageerror", console.error);
   await p.context().addCookies([{ name: "sid", value: cookie.slice(4), url }]);
   for (const dest of ["/", s, path]) {
     await p.goto(url + dest);
-    if (dest === path) {
-      await p.getByLabel("Recovery code").fill(code);
-      await p.getByRole("button", { name: "Unlock" }).click();
-    }
     await p.waitForSelector(
       dest === "/" ? ".hero" : dest === s ? "form" : "article",
     );
@@ -223,7 +182,7 @@ try {
   ).searchParams.get("text");
   assert(wa.startsWith("Hey! It's Alex here. 💖"));
   assert(wa.includes("called *Test* and I'd love"));
-  assert(wa.endsWith("🔗 " + url + s + "#" + (await fingerprint(book.pub))));
+  assert(wa.endsWith("🔗 " + url + s));
   const email = new URL(
     await p.getByText("Email", { exact: true }).getAttribute("href"),
   ).searchParams.get("body");
@@ -316,15 +275,6 @@ try {
   assert.equal(await guest.locator(".copy-password").count(), 0);
   await guest.getByRole("button", { name: "Log In" }).click();
   await guest.getByText("Create scrapbook").click();
-  await guest.getByText("Generate recovery code").click();
-  const backup = await guest.getByLabel("Your recovery code").inputValue();
-  await guest.getByLabel(/I saved my code/).check();
-  await guest.getByLabel("Confirm recovery code").fill(backup);
-  const keys = guest.waitForRequest(
-    (r) => r.method() === "POST" && r.url().endsWith("/keys"),
-  );
-  await guest.getByText("Enable encryption").click();
-  assert(!(await keys).postData().includes(backup));
   await guest.getByLabel("Scrapbook title").fill("Best friends");
   assert.equal(await guest.getByLabel(/dedication/i).count(), 0);
   await guest
@@ -339,10 +289,6 @@ try {
     viewport: { width: 375, height: 780 },
   });
   friend.setDefaultTimeout(8000);
-  await friend.goto(share.split("#")[0] + "#wrong-key");
-  await friend.getByText(/doesn’t match this invitation/).waitFor();
-  assert.equal(await friend.locator("form").count(), 0);
-  await friend.goto("about:blank");
   await friend.goto(share);
   await friend.getByLabel("Your display name").fill("Robin");
   await friend.locator("textarea").first().fill("So happy!");
@@ -376,30 +322,8 @@ try {
   await friend.getByText("Review answers").click();
   assert.equal(await friend.locator(".file-item").count(), 4);
   assert.equal(await friend.getByText("Want your own scrapbook?").count(), 0);
-  await friend.evaluate(() => {
-    const send = XMLHttpRequest.prototype.send;
-    XMLHttpRequest.prototype.send = function (body) {
-      window.sent = body;
-      return send.call(this, body);
-    };
-  });
   await friend.getByText("Submit memories").click();
   await friend.getByText(/added successfully/).waitFor();
-  assert(
-    await friend.evaluate(async () => {
-      const data = window.sent.get("data");
-      const files = window.sent.getAll("photos");
-      return (
-        !data.includes("So happy!") &&
-        !!JSON.parse(data).ephemeral &&
-        files.length === 4 &&
-        files.every(
-          (f) =>
-            f.size === 1048576 + 28 && f.type === "application/octet-stream",
-        )
-      );
-    }),
-  );
   await friend.getByText("Want your own scrapbook?").waitFor();
   assert(
     await friend.evaluate(
@@ -421,61 +345,45 @@ try {
     .first()
     .evaluate((img) => img.decode());
   console.log("Mobile registration through owner photo viewing passed");
-  const { PrismaClient } = await import("@prisma/client");
-  const db = new PrismaClient({ datasourceUrl: env.DATABASE_URL });
-  const bookLink = { connect: { id } };
-  fs.copyFileSync("public/laugh.jpg", dir + "/legacyphoto");
-  const old = await db.submission.create({
-    data: {
-      book: bookLink,
-      nonce: crypto.randomUUID(),
-      message: "Older private note",
-      respondent: { create: { name: "Casey", book: bookLink } },
-      answers: {
-        create: {
-          qid,
-          position: 0,
-          question: "Old prompt",
-          text: "Original memory",
-          photos: { create: { ref: "legacyphoto" } },
-        },
-      },
+  // Synthetic response made with the retired v1 writer.
+  const {
+    box,
+    code,
+    data: archived,
+  } = {
+    box: {
+      pub: "BMCzSR-sUnwtZo_RYMloyrOC7azoNoKOMMLj3FG3NcQyTUw0zmdqJvVE-ZNIXj1B7tT_lQ6k6jhCzn-aC5NWgiE",
+      wrapped:
+        "_3bTwQeXNP4LjYCTewgvfkfiZzqb53LWZs40Wwc8rXR_8us9J0rOy37gP37mbhs54VzdINej_G46sdrCuEBJc2exyJlsSqMiYlXaGbWoCFxy9kVjG14Jq-pCxnT--L7cVo_-wXSVkYlAP-SOYin1g31EbUoT_qXUiOZJ8xQ8DjdzL4gjT-_NoN1s-OSINL4w-GBYd4707bH_6EnNfnZ14LyxMwtijg",
     },
-  });
-  await p.goto(url + path);
-  p.once("dialog", (d) => d.accept());
-  await Promise.all([
-    p.waitForEvent("load"),
-    p.getByText("Encrypt older responses").click(),
-  ]);
-  await p.getByText(/Casey/).first().click();
-  await p.getByText("Original memory").waitFor();
-  await p.getByText("Older private note").waitFor();
-  await p
-    .locator("article img")
-    .first()
-    .evaluate((img) => img.decode());
-  const stored = await db.submission.findUnique({
-    where: { id: old.id },
-    include: { answers: { include: { photos: true } } },
-  });
-  assert(
-    stored.ephemeral &&
-      !JSON.stringify(stored).includes("Original memory") &&
-      !stored.message.includes("Older private note"),
+    code: "kCOKuaEZiWCXoHFH5NE-28vljDAnUWADBsbzj-oKWNU",
+    data: {
+      nonce: "aa9780a8-871b-4307-bda9-a98c9201eddf",
+      ephemeral:
+        "BB8XiROhSzZxOKR3SrqQPuko2WcVDTy7MoyktfP3mBqDwHK5UiNa5qKcBATv0NEvXQSK9rlYGcLVpKFTU9E-90M",
+      pub: "BMCzSR-sUnwtZo_RYMloyrOC7azoNoKOMMLj3FG3NcQyTUw0zmdqJvVE-ZNIXj1B7tT_lQ6k6jhCzn-aC5NWgiE",
+      answers: {},
+      message: "L8pNJcYwFO5JMOWZXxGkxKxqaS5PQ5SZ2YnErTJvNNaIfrV_aLrxdi7ntg",
+    },
+  };
+  await p.route("**/api/keys", (r) => r.fulfill({ json: { box } }));
+  await p.route("**/api/books/sampleBook/entries/**", (r) =>
+    r.fulfill({
+      json: {
+        ...archived,
+        bid: "sampleBook",
+        answers: [],
+        attachments: [],
+        name: "Sample",
+        theme: 0,
+      },
+    }),
   );
-  assert(!fs.existsSync(dir + "/legacyphoto"));
-  assert(
-    !fs
-      .readFileSync(dir + "/" + stored.answers[0].photos[0].ref)
-      .includes(fs.readFileSync("public/laugh.jpg").subarray(0, 128)),
-  );
-  await db.$disconnect();
-  await p.goto(url + "/dashboard");
-  await p.getByText("Lock this tab").click();
-  await p.getByRole("heading", { name: "Unlock your memories" }).waitFor();
-  assert.equal(await p.evaluate(() => sessionStorage.getItem("nest-v1")), null);
-  console.log("Older response encryption, photo recovery and locking passed");
+  await p.goto(url + "/books/sampleBook/entry/sample");
+  await p.getByLabel("Recovery code").fill(code);
+  await p.getByRole("button", { name: "Unlock" }).click();
+  await p.getByText("Archived memory").waitFor();
+  console.log("Previously encrypted entry opened");
 } finally {
   await browser?.close();
   server.kill();

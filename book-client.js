@@ -1,7 +1,7 @@
-import { decryptEntry, fetchMedia, release } from "./vault.js";
+import { fetchMedia, release } from "./vault.js";
 
 // Work from the selected owner-only entries. Never send decrypted data to a PDF endpoint.
-export async function makeBook(book, ids, api) {
+export async function makeBook(book, ids, api, openEntry) {
   if (!ids.length || ids.length > 150)
     throw Error("Choose between 1 and 150 responses per book.");
   const { id, title, theme, display } = book,
@@ -41,7 +41,7 @@ export async function makeBook(book, ids, api) {
   }
   const cover = book.cover ? await prepare(book.cover) : null;
   for (const sid of ids) {
-    const s = await decryptEntry(await api("/books/" + id + "/entries/" + sid));
+    const s = await openEntry(await api("/books/" + id + "/entries/" + sid));
     try {
       const answers = [];
       for (const a of s.answers)

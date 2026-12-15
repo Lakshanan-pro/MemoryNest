@@ -14,9 +14,6 @@ const decode = (s) =>
   Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) =>
     c.charCodeAt(0),
   );
-export async function fingerprint(pub) {
-  return encode(await crypto.subtle.digest("SHA-256", decode(pub)));
-}
 const exportPublic = async (key) =>
   encode(await crypto.subtle.exportKey("raw", key));
 async function seal(key, input, label) {
@@ -43,19 +40,6 @@ const recoveryKey = (code) =>
     "encrypt",
     "decrypt",
   ]);
-export async function makeBox() {
-  const pair = await crypto.subtle.generateKey(curve, true, ["deriveBits"]);
-  const code = encode(random(32)),
-    pub = await exportPublic(pair.publicKey);
-  const wrapped = encode(
-    await seal(
-      await recoveryKey(code),
-      await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-      "nest/key/v1/" + pub,
-    ),
-  );
-  return { code, box: { pub, wrapped } };
-}
 async function derive(priv, pub, context) {
   const peer = await crypto.subtle.importKey(
     "raw",
@@ -134,51 +118,6 @@ export async function resume(box) {
   }
 }
 const context = (bid, nonce, pub) => JSON.stringify([bid, nonce, pub]);
-export async function encryptEntry(pub, bid, b, files, verify = false) {
-  const pair = await crypto.subtle.generateKey(curve, false, ["deriveBits"]);
-  const ephemeral = await exportPublic(pair.publicKey),
-    ctx = context(bid, b.nonce, pub);
-  const key = await derive(pair.privateKey, pub, ctx);
-  const checkKey = verify ? await derive(local.priv, ephemeral, ctx) : null;
-  async function wrap(data, label) {
-    const bytes = await seal(key, data, label);
-    if (checkKey) {
-      const restored = new Uint8Array(await open(checkKey, bytes, label));
-      if (
-        restored.length !== data.length ||
-        restored.some((v, i) => v !== data[i])
-      )
-        throw Error("Encryption check failed.");
-    }
-    return bytes;
-  }
-  const text = async (s, label) =>
-    s?.trim() ? encode(await wrap(utf(s), label)) : "";
-  const answers = {};
-  for (const [qid, s] of Object.entries(b.answers))
-    answers[qid] = await text(s, "answer/" + qid);
-  const photos = [];
-  for (const [i, file] of files.entries()) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    photos.push(
-      new Blob([await wrap(bytes, "photo/" + i)], {
-        type: "application/octet-stream",
-      }),
-    );
-  }
-  const data = {
-    name: b.name,
-    nonce: b.nonce,
-    consent: b.consent,
-    version: b.version,
-    website: b.website,
-    ephemeral,
-    pub,
-    answers,
-    message: await text(b.message, "note"),
-  };
-  return { data, photos };
-}
 export async function checkedImage(blob) {
   const a = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
   const starts = (...bytes) => bytes.every((v, i) => a[i] === v);

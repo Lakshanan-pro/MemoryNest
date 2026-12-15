@@ -66,7 +66,7 @@ const max = Number(env.MAX_PHOTOS || 16),
   responseMB = Math.min(mb, 4),
   upload = multer({
     limits: {
-      fileSize: mb * 1048576 + 29, // Multer truncates when the threshold is reached.
+      fileSize: mb * 1048576 + 1, // Multer truncates when the threshold is reached.
       files: max,
       fields: 1,
       fieldSize: 1000000,
@@ -366,96 +366,8 @@ const media = (handler) => async (q, r) => {
     throw e;
   }
 };
-const encoded = z.string().regex(/^[A-Za-z0-9_-]+$/);
-const publicKey = encoded.length(87).refine((value) => {
-  try {
-    const raw = Buffer.from(value, "base64url");
-    return (
-      raw.length === 65 &&
-      raw[0] === 4 &&
-      crypto.ECDH.convertKey(raw, "prime256v1").equals(raw)
-    );
-  } catch {
-    return false;
-  }
-}, "Invalid encryption key");
 const getBox = (u) => (u.keyBox ? JSON.parse(u.keyBox) : null);
 app.get("/api/keys", auth, (q, r) => r.json({ box: getBox(q.user) }));
-app.post("/api/keys", auth, limit(8), async (q, r) => {
-  const box = z
-    .object({ pub: publicKey, wrapped: encoded.min(180).max(512) })
-    .strict()
-    .parse(q.body);
-  // A password reset or a second tab must never overwrite the owner's key.
-  const updated = await db.user.updateMany({
-    where: { id: q.user.id, keyBox: null },
-    data: { keyBox: JSON.stringify(box) },
-  });
-  check(updated.count === 1, "Keys already set. Refresh to unlock.", 409);
-  r.json({ ok: true });
-});
-function checkEnvelope(b, owner, files) {
-  const box = getBox(owner);
-  check(
-    box && box.pub === b.pub,
-    "This book needs encryption setup. Please refresh or contact the owner.",
-  );
-  publicKey.parse(b.ephemeral);
-  check(
-    files.every(
-      (f) =>
-        f.fieldname === "photos" &&
-        f.mimetype === "application/octet-stream" &&
-        f.size > 28,
-    ),
-    "Expected encrypted photos",
-  );
-  check(
-    files.reduce((n, f) => n + f.size - 28, 0) <= responseMB * 1048576,
-    "Photos exceed the combined limit.",
-  );
-}
-function ciphertext(value, limit) {
-  if (value === "") return "";
-  return encoded
-    .min(39)
-    .max(4 * limit + 40)
-    .parse(value);
-}
-async function storeCipher(file, refs, verify = false) {
-  const ref = "enc_" + random() + ".bin";
-  if (env.CLOUDINARY_URL) {
-    await new Promise((resolve, reject) =>
-      cloud.uploader
-        .upload_stream(
-          {
-            public_id: "nest/" + ref,
-            type: "authenticated",
-            resource_type: "raw",
-            overwrite: false,
-          },
-          (err, result) =>
-            err
-              ? reject(err)
-              : result.public_id === "nest/" + ref
-                ? resolve()
-                : reject(Error("Unexpected storage ID")),
-        )
-        .end(file.buffer),
-    );
-  } else {
-    check(!hosted, "Photo storage is not configured.");
-    await fs.writeFile(dir + "/" + ref, file.buffer);
-  }
-  refs.push(ref);
-  if (verify)
-    check(
-      (await read(ref)).equals(file.buffer),
-      "Could not verify encrypted upload",
-    );
-  return ref;
-}
-
 const questions = { orderBy: { position: "asc" } },
   details = {
     photos: { orderBy: { position: "asc" } },
@@ -527,7 +439,7 @@ app.get("/api/me", auth, async (q, r) => {
   r.json({
     name,
     email,
-    secured: !!q.user.keyBox,
+
     avatar: link(avatar, uid),
     books: books.map(view),
     total,
@@ -611,7 +523,6 @@ app.post(
   capacity,
   upload,
   media(async (q, r, b, refs) => {
-    check(q.user.keyBox, "Set up encryption first.");
     const { questions: list, ...rest } = schema.parse(b),
       old = q.book;
     const data = {
@@ -643,7 +554,7 @@ app.get("/api/books/:id", async (q, r) => {
   const where = { bid: q.book.id };
   r.json({
     ...view(q.book),
-    legacy: await db.submission.count({ where: { ...where, ephemeral: null } }),
+
     total: await db.submission.count({ where }),
     entries: (
       await db.submission.findMany({ where, ...page(q), include: brief })
@@ -671,65 +582,13 @@ app.get("/api/books/:id/entries/:sid", async (q, r) => {
     })),
   });
 });
-// Old entries remain readable until their owner explicitly migrates each book.
-app.post(
-  "/api/books/:id/entries/:sid/encrypt",
-  capacity,
-  upload,
-  media(async (q, r, b, refs) => {
-    const entry = await db.submission.findUnique({
-      where: { id: q.params.sid, bid: q.book.id },
-      include: details,
-    });
-    check(
-      entry && !entry.ephemeral && entry.nonce === b.nonce,
-      "Entry changed",
-      409,
-    );
-    checkEnvelope(b, q.user, q.files);
-    const previous = [
-      ...entry.answers.flatMap((a) => a.photos),
-      ...entry.photos,
-    ];
-    check(previous.length === q.files.length, "Missing photos");
-    const message = ciphertext(b.message, 3000);
-    check(
-      Boolean(message) === Boolean(entry.message.trim()),
-      "Missing personal message",
-    );
-    const changes = entry.answers.map((a) => {
-      const text = ciphertext(b.answers[a.qid], 8000);
-      check(Boolean(text) === Boolean(a.text.trim()), "Missing answer");
-      return db.answer.update({ where: { id: a.id }, data: { text } });
-    });
-    for (const [i, p] of previous.entries()) {
-      const ref = await storeCipher(q.files[i], refs, true);
-      const table = p.aid ? db.answerPhoto : db.submissionPhoto;
-      changes.push(
-        table.update({ where: { id: p.id, ref: p.ref }, data: { ref } }),
-      );
-    }
-    await db.$transaction([
-      db.submission.update({
-        where: { id: entry.id, ephemeral: null },
-        data: { message, ephemeral: b.ephemeral },
-      }),
-      ...changes,
-    ]);
-    refs.length = 0;
-    await Promise.all(previous.map((p) => remove(p.ref)));
-    r.json({ ok: true });
-  }),
-);
-
 app.get("/api/s/:id", async (q, r) => {
   const b = await db.scrapbook.findUnique({
     where: { id: q.params.id },
-    include: { questions, owner: { select: { keyBox: true } } },
+    include: { questions },
   });
   check(b, "This scrapbook is unavailable", 404);
-  const { owner, ...book } = b;
-  r.json({ ...view(book), pub: getBox(owner)?.pub || null });
+  r.json(view(b));
 });
 app.post(
   "/api/s/:id",
@@ -737,11 +596,12 @@ app.post(
   capacity,
   upload,
   media(async (q, r, b, refs) => {
+    check(!b.ephemeral && !b.pub, "Please refresh the page before submitting.");
     const bid = q.params.id,
       nonce = z.string().uuid().parse(b.nonce),
       book = await db.scrapbook.findUnique({
         where: { id: bid },
-        include: { questions, owner: { select: { keyBox: true } } },
+        include: { questions },
       });
     if (
       await db.submission.findUnique({ where: { bid_nonce: { bid, nonce } } })
@@ -752,12 +612,23 @@ app.post(
       "Submissions closed or questions changed. Refresh to check.",
     );
     check(b.consent === true && !b.website, "Please confirm permission");
-    checkEnvelope(b, book.owner, q.files);
     const name = str().parse(b.name),
-      message = ciphertext(b.message, 3000),
+      message = z.string().max(3000).parse(b.message),
       answers = [];
+    check(
+      q.files.every((f) => f.fieldname === "photos"),
+      "Refresh the page and attach photos at the end.",
+    );
+    check(
+      q.files.reduce((sum, f) => sum + f.size, 0) <= responseMB * 1048576,
+      "Photos must total " + responseMB + " MB or less.",
+    );
     for (const a of book.questions) {
-      const text = ciphertext(b.answers?.[a.id] ?? "", a.long ? 8000 : 300);
+      const text = z
+        .string()
+        .trim()
+        .max(a.long ? 8000 : 300)
+        .parse(b.answers?.[a.id] || "");
       check(!a.required || text, "Please answer the required questions");
       answers.push({ question: a.text, qid: a.id, position: a.position, text });
     }
@@ -767,7 +638,7 @@ app.post(
     );
     const photos = [];
     for (const f of q.files)
-      photos.push({ ref: await storeCipher(f, refs), position: photos.length });
+      photos.push({ ref: await save(f, refs), position: photos.length });
     await db.$transaction(async (tx) => {
       check(
         await tx.scrapbook.findUnique({
@@ -779,7 +650,6 @@ app.post(
         data: {
           book: { connect: { id: bid } },
           nonce,
-          ephemeral: b.ephemeral,
           message,
           respondent: { create: { name, book: { connect: { id: bid } } } },
           answers: { create: answers },
