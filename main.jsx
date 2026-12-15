@@ -1011,10 +1011,6 @@ function Respond({ d }) {
         <p>Submissions are closed.</p>
       ) : (
         <form onSubmit={submit} {...design(d.theme)}>
-          <p>
-            The scrapbook owner can view and download your response. MemoryNest
-            stores it without end-to-end encryption.
-          </p>
           {review ? (
             <h3>Review your memories, {b.name}</h3>
           ) : (
