@@ -285,6 +285,48 @@ try {
   await guest.getByRole("button", { name: "Create scrapbook" }).click();
   await guest.getByText("Share Scrapbook").click();
   const share = await guest.getByLabel("Share link").inputValue();
+  const profile = dir + "/draft-browser";
+  const launchDraftBrowser = () =>
+    chromium.launchPersistentContext(profile, {
+      executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+      args: ["--no-sandbox"],
+    });
+  const first = await launchDraftBrowser();
+  try {
+    const page = await first.newPage();
+    await page.goto(share);
+    await page.getByLabel("Your display name").fill("Robin");
+    await page.getByLabel("Personal message (optional)").fill("My note");
+    await page.locator("textarea").first().fill("So happy!");
+  } finally {
+    await first.close();
+  }
+  const reopened = await launchDraftBrowser();
+  try {
+    const page = await reopened.newPage();
+    await page.goto(url + s);
+    assert.equal(await page.getByLabel("Your display name").inputValue(), "");
+    await page.goto(share);
+    assert.equal(
+      await page.getByLabel("Your display name").inputValue(),
+      "Robin",
+    );
+    assert.equal(
+      await page.getByLabel("Personal message (optional)").inputValue(),
+      "My note",
+    );
+    assert.equal(
+      await page.locator("textarea").first().inputValue(),
+      "So happy!",
+    );
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByText("Clear draft").click();
+    await page.reload();
+    assert.equal(await page.getByLabel("Your display name").inputValue(), "");
+    console.log("Draft browser restart, isolation and clearing passed");
+  } finally {
+    await reopened.close();
+  }
   const friend = await browser.newPage({
     viewport: { width: 375, height: 780 },
   });
@@ -332,6 +374,9 @@ try {
   );
   await friend.getByRole("link", { name: "Create my scrapbook" }).click();
   await friend.waitForURL(url + "/signup");
+  await friend.goto(share);
+  assert.equal(await friend.getByLabel("Your display name").inputValue(), "");
+  assert.equal(await friend.locator("textarea").first().inputValue(), "");
   await guest.reload();
   await guest.getByText("Read album").click();
   await guest.getByText("Next →").click();

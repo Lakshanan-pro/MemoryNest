@@ -953,20 +953,113 @@ function ResponsePhotos({ files, set, review, total, limit }) {
     </div>
   );
 }
+function blankResponse(d) {
+  return {
+    name: "",
+    message: "",
+    answers: {},
+    version: d.version,
+    nonce: crypto.randomUUID(),
+    consent: true,
+  };
+}
+function readDraft(key, d) {
+  const empty = blankResponse(d);
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return { value: empty, status: "" };
+    const draft = JSON.parse(raw);
+    if (
+      typeof draft.name !== "string" ||
+      typeof draft.message !== "string" ||
+      !Array.isArray(draft.rows) ||
+      typeof draft.nonce !== "string" ||
+      !/^[a-f0-9-]{36}$/.test(draft.nonce)
+    )
+      throw Error();
+    // Editing a scrapbook regenerates prompt IDs. Only match unambiguous unchanged prompts.
+    const answers = {};
+    let count = 0;
+    for (const q of d.questions) {
+      const matches = draft.rows.filter((row) => row.text === q.text);
+      const row =
+        matches.find((row) => row.id === q.id) ||
+        (matches.length === 1 &&
+        d.questions.filter((other) => other.text === q.text).length === 1
+          ? matches[0]
+          : null);
+      if (
+        row &&
+        typeof row.answer === "string" &&
+        row.answer.length <= (q.long ? 8000 : 300)
+      ) {
+        answers[q.id] = row.answer;
+        count++;
+      }
+    }
+    return {
+      value: {
+        ...empty,
+        answers,
+        name: draft.name,
+        message: draft.message,
+        nonce: draft.nonce,
+        consent: draft.consent !== false,
+      },
+      status:
+        count === draft.rows.length
+          ? "Draft restored."
+          : "Some questions changed. Please review your answers.",
+    };
+  } catch {
+    return { value: empty, status: "Couldn’t load a draft in this browser." };
+  }
+}
 function Respond({ d }) {
-  const [b, set] = state(() => ({
-      name: "",
-      message: "",
-      answers: {},
-      version: d.version,
-      nonce: crypto.randomUUID(),
-      consent: true,
-    })),
+  const key = "memorynest:draft:v1:" + d.id;
+  const [initial] = state(() => readDraft(key, d));
+  const [b, update] = state(initial.value),
+    [status, notify] = state(initial.status),
     [files, file] = state([]),
     total = files.reduce((n, f) => n + f.size, 0),
     limit = (config.responseMB || 4) * MB,
     [review, show] = state(false),
     [success, done] = state(false);
+  function clearSaved() {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw && JSON.parse(raw).nonce === b.nonce)
+        localStorage.removeItem(key);
+      notify("");
+    } catch {
+      notify("Couldn’t clear the saved draft.");
+    }
+  }
+  function set(next) {
+    update(next);
+    // Write during the edit so closing a mobile browser needs no unload event.
+    try {
+      const { name, message, nonce, consent } = next;
+      const rows = d.questions
+        .filter((q) => next.answers[q.id])
+        .map((q) => ({ id: q.id, text: q.text, answer: next.answers[q.id] }));
+      if (!name && !message && !rows.length && consent) return clearSaved();
+      localStorage.setItem(
+        key,
+        JSON.stringify({ name, message, nonce, consent, rows }),
+      );
+      notify("Draft saved in this browser.");
+    } catch {
+      notify("Couldn’t save your draft. Keep this page open.");
+    }
+  }
+  function discard() {
+    if (!confirm("Clear this draft and remove selected photos?")) return;
+    clearSaved();
+    update(blankResponse(d));
+    file([]);
+    show(false);
+  }
   if (success)
     return (
       <div className="narrow sent-memory">
@@ -1000,6 +1093,7 @@ function Respond({ d }) {
     }
     run(async () => {
       await api("/s/" + id, b, { photos: files });
+      clearSaved();
       done(true);
       scrollTo(0, 0);
     });
@@ -1011,6 +1105,17 @@ function Respond({ d }) {
         <p>Submissions are closed.</p>
       ) : (
         <form onSubmit={submit} {...design(d.theme)}>
+          <div className="row spread">
+            <small role="status">
+              {status || "Text saves in this browser."} Photos won’t be saved in
+              drafts.
+            </small>
+            {status && (
+              <button type="button" className="plain" onClick={discard}>
+                Clear draft
+              </button>
+            )}
+          </div>
           {review ? (
             <h3>Review your memories, {b.name}</h3>
           ) : (
@@ -1215,14 +1320,14 @@ function Info({ title, close }) {
         <p>
           We use a session cookie for seven days. Your name, email, password
           hash and scrapbook entries are stored to run this service. New
-          responses are stored in readable form on our servers.
-          Previously encrypted memories still
-          require the owner's saved recovery code, cached in this tab until
-          logout. Cloudinary stores photos. PDFs are generated locally. Anyone
-          with the link can see your cover and prompts. Owners can download
-          responses and delete books or accounts. Entries remain until deletion.
-          Backup copies may persist for 30 days. Downloaded copies are
-          controlled by the owner. Contact us for privacy requests.
+          responses are stored in readable form on our servers. Previously
+          encrypted memories still require the owner's saved recovery code,
+          cached in this tab until logout. Cloudinary stores photos. PDFs are
+          generated locally. Anyone with the link can see your cover and
+          prompts. Owners can download responses and delete books or accounts.
+          Entries remain until deletion. Backup copies may persist for 30 days.
+          Downloaded copies are controlled by the owner. Contact us for privacy
+          requests.
         </p>
       ) : title === "Terms of Service" ? (
         <p>
