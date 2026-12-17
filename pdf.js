@@ -53,6 +53,7 @@ async function render({ book: b, entries, images }) {
     doc.registerFont(name, await res.arrayBuffer());
   }
   await Promise.all([
+    font("hand", "caveat", "latin", 700),
     font("body", "noto-sans", "latin"),
     kind === "pastel"
       ? font("heading", "caveat", "latin", 700)
@@ -118,11 +119,14 @@ async function render({ book: b, entries, images }) {
     num++;
     pattern();
     const jacket = num === 1,
-      dark = jacket && kind === "spooky";
-    if (!jacket)
+      dark = kind === "spooky";
+    if (!jacket && !dark)
       doc
         .roundedRect(36, 32, 523, 776, kind === "classic" ? 0 : 12)
-        .fill("#fffdf9");
+        .save()
+        .fillOpacity(0.53)
+        .fill("#fffdf9")
+        .restore();
     doc.lineWidth(1.5).rect(22, 22, 551, 798).stroke(accent);
     if (kind === "classic") doc.rect(27, 27, 541, 788).stroke(accent);
     doc
@@ -132,28 +136,25 @@ async function render({ book: b, entries, images }) {
       .text(
         jacket
           ? "M O M E N T S    T H A T    S T A Y"
-          : "M E M O R Y N E S T     /     " + theme,
+          : "M E M O W E A V E     /     " + theme,
         57,
         51,
         { lineBreak: false },
       )
-      .text(chapter, 75, 780, { lineBreak: false })
+      .text(chapter, 101, 780, { lineBreak: false })
       .text(String(num).padStart(2, "0"), 510, 780, { lineBreak: false });
     decal(jacket ? 3 : num % 3, 465, 7, 93);
     if (!jacket) decal((num + 1) % 3, 1, 748, 81);
-    if (jacket) {
-      decal(0, 422, 663, 118);
-      decal(2, 17, 644, 103);
-    }
+
     y = 103;
   }
   function room(h) {
     if (y + h > 756) page();
   }
   const segment = new Intl.Segmenter("en", { granularity: "grapheme" });
-  function write(value, size = 14, bold = false, center = false) {
-    const base = bold ? "heading" : "body",
-      step = size * 1.65;
+  function write(value, size = 14, bold = false, center = false, hand = false) {
+    const base = hand ? "hand" : bold ? "heading" : "body",
+      step = size * (hand ? 1.18 : bold ? 1.3 : 1.55);
     let parts = [],
       width = 0;
     function flush() {
@@ -164,7 +165,13 @@ async function render({ book: b, entries, images }) {
           .font(f)
           .fontSize(size)
           .fillColor(
-            num === 1 && kind === "spooky" ? paper : bold ? ink : "#372e31",
+            kind === "spooky"
+              ? bold
+                ? "#ffd46d"
+                : "#fff2cd"
+              : bold || hand
+                ? ink
+                : "#372e31",
           )
           .text(s, x, y, { lineBreak: false });
         x += doc.widthOfString(s);
@@ -213,8 +220,16 @@ async function render({ book: b, entries, images }) {
       w = img.width * scale,
       ht = img.height * scale,
       x = (595 - w) / 2;
-    room(ht + 38);
-    doc.rect(x - 4, y + 9, w + 17, ht + 23).fill(paper);
+    room(ht + 64);
+    y += 12;
+    const angle = kind === "classic" ? 0 : kind === "college" ? 4 : -3;
+    doc.save().rotate(angle, { origin: [298, y + ht / 2] });
+    doc
+      .save()
+      .fillOpacity(0.15)
+      .rect(x - 4, y + 11, w + 16, ht + 22)
+      .fill("#41251e")
+      .restore();
     doc
       .rect(x - 8, y + 4, w + 16, ht + 22)
       .fillAndStroke("white", accent)
@@ -229,61 +244,87 @@ async function render({ book: b, entries, images }) {
         .rect(250, y - 4, 95, 15)
         .fill(accent)
         .restore();
-    decal(num % 3, x + w - 5, y + ht - 28, 55);
-    y += ht + 38;
+    decal((num - 1) % 3, x + w - 43, y + ht - 56, 94);
+    doc.restore();
+    y += ht + 52;
   }
   page();
-  y = 132;
-  write(b.title, b.title.length > 50 ? 25 : 40, true, true);
-  if (b.cover) photo(b.cover, 300);
+  y = 119;
+  write(b.title, b.title.length > 50 ? 25 : 46, true, true);
+  if (b.cover) photo(b.cover, 306);
   else {
     room(235);
     decal(3, 180, y, 235);
     y += 237;
   }
   if (num === 1 && y < 640) y += 28;
-  write("Collected by " + b.display, 19, true, true);
+  write("A scrapbook by " + b.display, 30, false, true, true);
+  if (num === 1 && y < 660) {
+    decal(0, 410, 662, 108);
+    decal(2, 24, 658, 103);
+  }
   if (entries.length >= 3) {
     page();
-    write("Inside this book", 28, true);
+    write("Inside this book", 34, true, true);
     entries.forEach((s, i) =>
-      write(String(i + 1).padStart(2, "0") + "    " + s.respondent.name, 15),
+      write(
+        String(i + 1).padStart(2, "0") + "    " + s.respondent.name,
+        24,
+        false,
+        true,
+        true,
+      ),
     );
+    if (y < 530) decal(3, 191, y + 28, 210);
   }
   entries.forEach((s, i) => {
     chapter = "MEMORY   " + (i + 1);
     page();
-    doc.roundedRect(57, y, 140, 24, 5).fill(ink);
-    doc
-      .font("body")
-      .fontSize(11)
-      .fillColor(paper)
-      .text("MEMORY   /   " + String(i + 1).padStart(2, "0"), 70, y + 4, {
-        lineBreak: false,
-      });
-    y += 36;
-    write("A Memory From " + s.respondent.name, 28, true);
-    doc.rect(58, y - 5, 470, 2).fill(accent);
-    write(new Date(s.created).toISOString().slice(0, 10), 11);
+    const short =
+      s.answers.filter((a) => a.text || a.photos.length).length === 1 &&
+      !s.message &&
+      s.photos.length === 1 &&
+      s.answers.every(
+        (a) =>
+          !a.photos.length && a.text.length <= 140 && a.question.length <= 54,
+      ) &&
+      s.respondent.name.length <= 20;
+    write("From " + s.respondent.name, short ? 34 : 28, true, true);
+    write(new Date(s.created).toISOString().slice(0, 10), 12, false, true);
+    // Lead with the first shared photo for both short stories and longer forms.
+    if (s.photos.length) photo(s.photos[0].ref, short ? 268 : 210);
     for (const a of s.answers) {
       if (!a.text && !a.photos.length) continue;
       room(96);
-      write(a.question, 17, true);
-      if (a.text) write(a.text);
+      write(a.question, short ? 23 : 18, true, short);
+      if (a.text)
+        write(
+          a.text,
+          short ? 26 : a.text.length <= 280 ? 21 : 15,
+          false,
+          short,
+          a.text.length <= 280,
+        );
       for (const p of a.photos) photo(p.ref);
     }
     if (s.message) {
       room(94);
       write("A personal note", 18, true);
-      write(s.message, 15);
+      write(
+        s.message,
+        s.message.length <= 280 ? 22 : 15,
+        false,
+        false,
+        s.message.length <= 280,
+      );
     }
-    for (const p of s.photos) photo(p.ref);
+    for (const p of s.photos.slice(1)) photo(p.ref);
   });
   chapter = "";
   page();
   decal(3, 180, 154, 235);
   y = 410;
   write("Thank you ♥", 36, true, true);
-  write("For all the memories we share.", 17, false, true);
+  write("For all the memories we share.", 28, false, true, true);
   doc.end();
 }

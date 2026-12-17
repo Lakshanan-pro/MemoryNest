@@ -204,6 +204,36 @@ try {
       ),
     );
   }
+  const demoPage = await browser.newPage({
+    viewport: { width: 375, height: 780 },
+  });
+  await demoPage.goto(url + "/#sample");
+  await demoPage.locator(".samplePage[width]").waitFor();
+  assert.equal(await demoPage.locator(".samplePage").count(), 1);
+  await demoPage.getByLabel("Next page").click();
+  await demoPage.getByText("2 / 6", { exact: true }).waitFor();
+  await demoPage.getByRole("button", { name: "Spooky Nights" }).click();
+  await demoPage.locator(".spooky .samplePage[width]").waitFor();
+  assert(
+    await demoPage.evaluate(
+      () =>
+        document.querySelector("dialog").scrollWidth <=
+        document.querySelector("dialog").clientWidth,
+    ),
+  );
+  const sampleFile = dir + "/sample.pdf";
+  const saveSample = demoPage.waitForEvent("download");
+  await demoPage.getByText("Download sample PDF").click();
+  await (await saveSample).saveAs(sampleFile);
+  const sampleText = exec("pdftotext", [sampleFile, "-"]).toString();
+  assert.match(sampleText, /School Days Forever/);
+  assert.match(sampleText, /Spooky Nights/);
+  assert.match(sampleText.replace(/\s/g, ""), /MEMOWEAVE/);
+  assert.match(sampleText, /Priya/);
+  await demoPage.close();
+  console.log(
+    "Mobile sample page turns, theme switching and PDF download passed",
+  );
   await p.getByText("Share Scrapbook").click();
   const wa = new URL(
     await p.getByText("WhatsApp").getAttribute("href"),

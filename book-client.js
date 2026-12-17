@@ -61,6 +61,10 @@ export async function makeBook(book, ids, api, openEntry) {
       release(s);
     }
   }
+  return renderBook({ title, theme, display, cover }, entries, images);
+}
+
+export function renderBook(book, entries, images) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./pdf.js", import.meta.url), {
       type: "module",
@@ -77,9 +81,6 @@ export async function makeBook(book, ids, api, openEntry) {
     }
     worker.onmessage = (e) => finish(e.data);
     worker.onerror = () => finish(null);
-    worker.postMessage(
-      { book: { title, theme, display, cover }, entries, images },
-      images,
-    );
+    worker.postMessage({ book, entries, images }, images);
   });
 }

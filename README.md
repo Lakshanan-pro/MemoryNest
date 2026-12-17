@@ -66,7 +66,7 @@ Brand wording is in index.html, home.jsx, main.jsx, server.js and pdf.js. Themes
 
 ## Illustrated albums
 
-Use /#sample to open the six-page demo. Select an illustrated theme under Settings & questions. Existing theme IDs 0–4 retain their order. Golden Sunshine and Spooky Nights use IDs 5 and 6. Theme artwork is drawn in art.js and used as inline vectors in the browser and PDF. The sample uses fictional stories and additional photography from Pexels 1438072 and Unsplash photo-1506869640319-fe1a24fd76dc and photo-1529156069898-49953e39b3ac. Photo shapes in the demo may crop the example pictures. PDFKit fits originals inside the printed page and adapts pagination to real answers. The Read album control appears once a response arrives.
+Use /#sample to open the six-page demo. Select an illustrated theme under Settings & questions. Existing theme IDs 0–4 retain their order. Golden Sunshine and Spooky Nights use IDs 5 and 6. Theme artwork is drawn in art.js and used as inline vectors in the browser and PDF. The sample uses fictional stories and additional photography from Pexels 1438072 and Unsplash photo-1506869640319-fe1a24fd76dc and photo-1529156069898-49953e39b3ac. The sample uses the same PDFKit renderer as owner exports. PDF.js renders the downloadable sample directly in the browser. PDFKit fits originals inside the printed page and adapts pagination to real answers. The Read album control appears once a response arrives.
 
 ## Vercel with Prisma Postgres
 
