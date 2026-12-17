@@ -10,7 +10,6 @@ const fonts = import.meta.glob(
     "/node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff",
     "/node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff",
     "/node_modules/@fontsource/noto-sans-tamil/files/noto-sans-tamil-tamil-400-normal.woff",
-    "/node_modules/@fontsource/noto-emoji/files/noto-emoji-*-400-normal.woff",
   ],
   { query: "?url", import: "default", eager: true },
 );
@@ -61,20 +60,28 @@ async function render({ book: b, entries, images }) {
         ? font("heading", "dm-sans", "latin", 700)
         : font("heading", "fraunces", "latin", 600),
     font("ta", "noto-sans-tamil", "tamil"),
-    ...Array.from({ length: 11 }, (_, i) => font("e" + i, "noto-emoji", i)),
   ]);
+  const art = await fetch("/assets/twemoji-17.bin");
+  if (!art.ok) throw Error("Emoji artwork unavailable");
+  const icons = await new Response(
+    art.body.pipeThrough(new DecompressionStream("gzip")),
+  ).json();
   const emoji = new Map();
   function face(s, base) {
     if (/[\u0b80-\u0bff]/u.test(s)) return "ta";
-    if (/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s)) {
-      const code = s.codePointAt(0);
-      if (!emoji.has(code))
-        for (let i = 0; i < 11; i++)
-          if (doc.font("e" + i)._font.font.hasGlyphForCodePoint(code)) {
-            emoji.set(code, "e" + i);
-            break;
-          }
-      return emoji.get(code) || base;
+    if (
+      /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u20e3]/u.test(
+        s,
+      )
+    ) {
+      // Keep joined families, skin tones, flags and keycaps as one grapheme.
+      const key = Array.from(s.replaceAll("\ufe0f", ""), (c) =>
+        c.codePointAt(0).toString(16),
+      ).join("-");
+      if (icons[key]) {
+        emoji.set(s, icons[key]);
+        return "icon";
+      }
     }
     return base;
   }
@@ -154,13 +161,24 @@ async function render({ book: b, entries, images }) {
   const segment = new Intl.Segmenter("en", { granularity: "grapheme" });
   function write(value, size = 14, bold = false, center = false, hand = false) {
     const base = hand ? "hand" : bold ? "heading" : "body",
-      step = size * (hand ? 1.18 : bold ? 1.3 : 1.55);
+      step = size * (hand ? 1.25 : bold ? 1.3 : 1.55);
     let parts = [],
       width = 0;
     function flush() {
       room(step);
       let x = center ? (595 - width) / 2 : 58;
       for (const [f, s] of parts) {
+        if (f === "icon") {
+          doc.save();
+          SVGtoPDF(doc, emoji.get(s), x + size * 0.06, y + size * 0.12, {
+            width: size * 0.95,
+            height: size * 0.95,
+            assumePt: true,
+          });
+          doc.restore();
+          x += size * 1.07;
+          continue;
+        }
         doc
           .font(f)
           .fontSize(size)
@@ -182,7 +200,7 @@ async function render({ book: b, entries, images }) {
     }
     function add(f, s, w) {
       if (width + w > 473) flush();
-      if (parts.at(-1)?.[0] === f) parts.at(-1)[1] += s;
+      if (f !== "icon" && parts.at(-1)?.[0] === f) parts.at(-1)[1] += s;
       else parts.push([f, s]);
       width += w;
     }
@@ -195,15 +213,23 @@ async function render({ book: b, entries, images }) {
       const runs = [];
       for (const { segment: s } of segment.segment(word)) {
         const f = face(s, base);
-        if (runs.at(-1)?.[0] === f) runs.at(-1)[1] += s;
+        if (f !== "icon" && runs.at(-1)?.[0] === f) runs.at(-1)[1] += s;
         else runs.push([f, s]);
       }
       const w = runs.reduce(
-        (n, [f, s]) => n + doc.font(f).fontSize(size).widthOfString(s),
+        (n, [f, s]) =>
+          n +
+          (f === "icon"
+            ? size * 1.07
+            : doc.font(f).fontSize(size).widthOfString(s)),
         0,
       );
       if (width + w > 473 && width) flush();
       for (const [f, s] of runs) {
+        if (f === "icon") {
+          add(f, s, size * 1.07);
+          continue;
+        }
         doc.font(f).fontSize(size);
         if (w < 473) add(f, s, doc.widthOfString(s));
         else
@@ -296,27 +322,14 @@ async function render({ book: b, entries, images }) {
     for (const a of s.answers) {
       if (!a.text && !a.photos.length) continue;
       room(96);
-      write(a.question, short ? 23 : 18, true, short);
-      if (a.text)
-        write(
-          a.text,
-          short ? 26 : a.text.length <= 280 ? 21 : 15,
-          false,
-          short,
-          a.text.length <= 280,
-        );
+      write(a.question, 19, true, short);
+      if (a.text) write(a.text, 22, false, short, true);
       for (const p of a.photos) photo(p.ref);
     }
     if (s.message) {
       room(94);
       write("A personal note", 18, true);
-      write(
-        s.message,
-        s.message.length <= 280 ? 22 : 15,
-        false,
-        false,
-        s.message.length <= 280,
-      );
+      write(s.message, 22, false, false, true);
     }
     for (const p of s.photos.slice(1)) photo(p.ref);
   });
@@ -326,5 +339,24 @@ async function render({ book: b, entries, images }) {
   y = 410;
   write("Thank you ♥", 36, true, true);
   write("For all the memories we share.", 28, false, true, true);
+  doc
+    .font("body")
+    .fontSize(8)
+    .fillColor(kind === "spooky" ? paper : ink)
+    .text(
+      "Emoji artwork by Twitter and Twemoji contributors · CC BY 4.0",
+      100,
+      733,
+      {
+        width: 395,
+        align: "center",
+        link: "https://github.com/jdecked/twemoji",
+      },
+    );
+  doc.text("creativecommons.org/licenses/by/4.0/", 100, 746, {
+    width: 395,
+    align: "center",
+    link: "https://creativecommons.org/licenses/by/4.0/",
+  });
   doc.end();
 }

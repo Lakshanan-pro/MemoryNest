@@ -7,7 +7,7 @@ const stories = [
   [
     "Priya",
     "The last bus home",
-    "We sang so loudly we missed our stop. I’d walk those extra two miles with you any day.",
+    "We sang so loudly we missed our stop. I’d walk those extra two miles with you any day. 💖🫶🏽",
   ],
   [
     "Arun",

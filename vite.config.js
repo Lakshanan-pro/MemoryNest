@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { defineConfig } from "vite";
 
 const site = new URL(process.env.ORIGIN || "https://memorynest-ten.vercel.app")
@@ -25,6 +27,25 @@ export default defineConfig({
     },
   },
   plugins: [
+    {
+      name: "pdf-emoji-art",
+      apply: "build",
+      generateBundle() {
+        // A single same-origin asset keeps emoji choices out of request logs.
+        const dir = "node_modules/twemoji-svg/dist/";
+        const icons = {};
+        for (const file of readdirSync(dir)) {
+          if (!file.endsWith(".svg")) continue;
+          const key = file.slice(0, -4).replaceAll("-fe0f", "");
+          icons[key] = readFileSync(dir + file, "utf8");
+        }
+        this.emitFile({
+          type: "asset",
+          fileName: "assets/twemoji-17.bin",
+          source: gzipSync(JSON.stringify(icons)),
+        });
+      },
+    },
     {
       name: "memoweave-head",
       transformIndexHtml(html, ctx) {

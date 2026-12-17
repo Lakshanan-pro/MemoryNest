@@ -106,7 +106,9 @@ try {
           name +
           "Story " +
           (i === 0
-            ? "தமிழ் ❤️ 😀 " + "long answer ".repeat(520) + "FinalLine"
+            ? "தமிழ் ❤️ 😀 🫶🏽 👩‍👩‍👧‍👦 🇮🇳 💖😂 🥹 🥰 1️⃣ " +
+              "long answer ".repeat(520) +
+              "FinalLine"
             : ""),
       },
     };
@@ -286,6 +288,11 @@ try {
   for (const word of ["ArunStory", "PriyaStory", "DivyaStory", "FinalLine"])
     assert(text.includes(word), word);
   assert(!text.includes("Kavin"));
+  assert.match(text, /Twemoji contributors/);
+  const fontsUsed = exec("pdffonts", [file]).toString();
+  assert.match(fontsUsed, /Caveat/);
+  assert.doesNotMatch(fontsUsed, /NotoEmoji/);
+
   const widths = exec("pdfimages", ["-list", file])
     .toString()
     .trim()

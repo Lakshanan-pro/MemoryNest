@@ -22,7 +22,6 @@
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/dm-sans": "^5.3.1",
     "@fontsource/fraunces": "^5.3.2",
-    "@fontsource/noto-emoji": "^5.3.3",
     "@fontsource/noto-sans": "^5.3.1",
     "@fontsource/noto-sans-tamil": "^5.3.1",
     "@prisma/client": "^6.19.3",
@@ -43,6 +42,7 @@
     "react-dom": "^19.3.1",
     "sharp": "^0.35.6",
     "svg-to-pdfkit": "^0.1.8",
+    "twemoji-svg": "^17.0.2",
     "vite": "^8.4.3",
     "zod": "^4.6.7"
   },
