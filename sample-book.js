@@ -1,4 +1,7 @@
-import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mjs";
+import {
+  getDocument,
+  GlobalWorkerOptions,
+} from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { renderBook } from "./book-client";
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -22,7 +25,7 @@ const stories = [
 ];
 export async function sampleBook(theme) {
   const images = await Promise.all(
-    ["friends", "laugh", "campus", "beach"].map(async (name) => {
+    ["friends", "laugh", "campus", "beach", "sunset"].map(async (name) => {
       const response = await fetch("/" + name + ".jpg");
       if (!response.ok) throw Error("Missing sample photo");
       return response.arrayBuffer();
@@ -32,7 +35,7 @@ export async function sampleBook(theme) {
     respondent: { name },
     created: "2026-04-1" + (i + 1),
     answers: [{ question, text, photos: [] }],
-    photos: [{ ref: String(i + 1) }],
+    photos: i === 2 ? [{ ref: "3" }, { ref: "4" }] : [{ ref: String(i + 1) }],
     message: i === 1 ? "Save me a seat at the reunion!" : "",
   }));
   const blob = await renderBook(

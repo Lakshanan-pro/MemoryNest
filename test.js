@@ -131,7 +131,11 @@ try {
       await call(s, b, 400, [[qid, buf]], true);
     }
     const image = i === 0 ? Buffer.concat([buf], 4 * 1048576) : buf;
-    await call(s, b, 200, [["photos", image]], true);
+    const batch = Array.from({ length: i === 1 ? 6 : i === 3 ? 2 : 1 }, () => [
+      "photos",
+      image,
+    ]);
+    await call(s, b, 200, batch, true);
     await call(s, b, 200, [], true);
   }
   assert.equal((await call(path)).total, 4);
@@ -288,18 +292,31 @@ try {
   for (const word of ["ArunStory", "PriyaStory", "DivyaStory", "FinalLine"])
     assert(text.includes(word), word);
   assert(!text.includes("Kavin"));
-  assert.match(text, /Twemoji contributors/);
+  assert.doesNotMatch(text, /Twemoji|creativecommons|Twitter/);
+  assert.match(exec("pdfinfo", [file]).toString(), /Twemoji contributors/);
+  assert.match(text, /Thank you/);
   const fontsUsed = exec("pdffonts", [file]).toString();
   assert.match(fontsUsed, /Caveat/);
   assert.doesNotMatch(fontsUsed, /NotoEmoji/);
 
-  const widths = exec("pdfimages", ["-list", file])
+  const pictures = exec("pdfimages", ["-list", file])
     .toString()
     .trim()
     .split("\n")
     .slice(2)
-    .map((l) => +l.trim().split(/\s+/)[3]);
-  assert.deepEqual(widths, [110, 111, 113]);
+    .map((l) => l.trim().split(/\s+/));
+  assert.deepEqual(
+    pictures.map((row) => +row[3]),
+    [110, 111, 111, 111, 111, 111, 111, 113, 113],
+  );
+  for (const width of ["111", "113"]) {
+    assert.equal(
+      new Set(pictures.filter((row) => row[3] === width).map((row) => row[0]))
+        .size,
+      1,
+    );
+  }
+  console.log("Six-photo and two-photo groups each fit on a single page");
   assert.equal((await call(path)).total, 4);
   await register({ ...user, email: "b@example.org" });
   await call(path + "/pdf", { ids }, 404);

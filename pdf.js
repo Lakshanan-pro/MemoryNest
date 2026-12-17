@@ -25,7 +25,12 @@ async function render({ book: b, entries, images }) {
     size: "A4",
     margin: 0,
     autoFirstPage: false,
-    info: { Title: b.title },
+    info: {
+      Title: b.title,
+      Creator: "MemoWeave",
+      Subject:
+        "Emoji artwork by Twitter and Twemoji contributors (https://github.com/jdecked/twemoji), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Scaled for print.",
+    },
   });
   const chunks = [];
   doc
@@ -274,6 +279,55 @@ async function render({ book: b, entries, images }) {
     doc.restore();
     y += ht + 52;
   }
+  // Keep related photos together. Each frame fits the whole original picture.
+  function gallery(photos, singleHeight = 210) {
+    if (!photos.length) return;
+    if (photos.length === 1) return photo(photos[0].ref, singleHeight);
+    for (let start = 0; start < photos.length; start += 6) {
+      const group = photos.slice(start, start + 6);
+      const rows = Math.ceil(group.length / 2);
+      if (756 - y < rows * 137) page();
+      const step = Math.min(
+        rows === 1 ? 236 : rows === 2 ? 190 : 147,
+        (756 - y) / rows,
+      );
+      for (const [index, { ref }] of group.entries()) {
+        const img = doc.openImage(new Uint8Array(images[ref]));
+        const scale = Math.min(207 / img.width, (step - 32) / img.height);
+        const w = scale * img.width,
+          h = scale * img.height;
+        const solo = group.length % 2 === 1 && index === group.length - 1;
+        const cx = solo ? 297.5 : index % 2 ? 419 : 176;
+        const cy = y + step * (Math.floor(index / 2) + 0.5);
+        const x = cx - w / 2,
+          top = cy - h / 2;
+        const tilt = kind === "classic" ? 0 : index % 2 ? 1.6 : -1.6;
+        doc.save().rotate(tilt, { origin: [cx, cy] });
+        doc
+          .save()
+          .fillOpacity(0.14)
+          .rect(x - 3, top - 2, w + 12, h + 13)
+          .fill("#41251e")
+          .restore();
+        doc
+          .lineWidth(0.85)
+          .rect(x - 6, top - 6, w + 12, h + 13)
+          .fillAndStroke("#fff", accent);
+        doc.image(img, x, top, { width: w });
+        if (kind !== "classic") {
+          const tape = Math.min(58, w * 0.5);
+          doc
+            .save()
+            .fillOpacity(0.8)
+            .rect(cx - tape / 2, top - 10, tape, 9)
+            .fill(accent)
+            .restore();
+        }
+        doc.restore();
+      }
+      y += rows * step;
+    }
+  }
   page();
   y = 119;
   write(b.title, b.title.length > 50 ? 25 : 46, true, true);
@@ -317,21 +371,19 @@ async function render({ book: b, entries, images }) {
       s.respondent.name.length <= 20;
     write("From " + s.respondent.name, short ? 34 : 28, true, true);
     write(new Date(s.created).toISOString().slice(0, 10), 12, false, true);
-    // Lead with the first shared photo for both short stories and longer forms.
-    if (s.photos.length) photo(s.photos[0].ref, short ? 268 : 210);
+    gallery(s.photos, short ? 268 : 210);
     for (const a of s.answers) {
       if (!a.text && !a.photos.length) continue;
       room(96);
       write(a.question, 19, true, short);
       if (a.text) write(a.text, 22, false, short, true);
-      for (const p of a.photos) photo(p.ref);
+      gallery(a.photos);
     }
     if (s.message) {
       room(94);
       write("A personal note", 18, true);
       write(s.message, 22, false, false, true);
     }
-    for (const p of s.photos.slice(1)) photo(p.ref);
   });
   chapter = "";
   page();
@@ -339,24 +391,5 @@ async function render({ book: b, entries, images }) {
   y = 410;
   write("Thank you ♥", 36, true, true);
   write("For all the memories we share.", 28, false, true, true);
-  doc
-    .font("body")
-    .fontSize(8)
-    .fillColor(kind === "spooky" ? paper : ink)
-    .text(
-      "Emoji artwork by Twitter and Twemoji contributors · CC BY 4.0",
-      100,
-      733,
-      {
-        width: 395,
-        align: "center",
-        link: "https://github.com/jdecked/twemoji",
-      },
-    );
-  doc.text("creativecommons.org/licenses/by/4.0/", 100, 746, {
-    width: 395,
-    align: "center",
-    link: "https://creativecommons.org/licenses/by/4.0/",
-  });
   doc.end();
 }
