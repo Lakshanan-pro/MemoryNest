@@ -496,7 +496,8 @@ iframe {
     font-size: 21px;
     gap: 4px;
   }
-  .logo svg {
+  .logo img {
+    height: 26px;
     width: 26px;
   }
   nav {

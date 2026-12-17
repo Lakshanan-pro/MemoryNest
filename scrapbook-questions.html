@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="/style.css" />
+    <style>
+      body {
+        margin: 0;
+      }
+      .guide h1 {
+        font-size: clamp(38px, 6vw, 62px);
+        letter-spacing: -0.045em;
+        line-height: 1.08;
+        margin: 12px 0 24px;
+      }
+      .guide h2 {
+        font-size: clamp(24px, 4vw, 34px);
+        text-align: left;
+        margin: 0 0 12px;
+      }
+      .guide ol {
+        padding-left: 1.6em;
+        margin: 0;
+      }
+      .guide li {
+        padding: 10px 0;
+        border-top: 1px dashed #ecdcca;
+      }
+      .guide li::marker {
+        font-weight: bold;
+        color: #b73931;
+      }
+      .guide button {
+        display: inline;
+        margin-left: 0.65em;
+        font-size: 0.85em;
+        color: #ab352d;
+      }
+      .guide .panel {
+        margin: 24px 0;
+      }
+      .guide .btn {
+        display: inline-flex;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="logo" href="/"
+          ><img src="/memoveeb.svg" width="36" height="36" alt="" />MemoVeeb</a
+        ><a class="btn" href="/signup">Sign Up</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <a href="/">← Back to MemoVeeb</a>
+      <h1>24 friendship scrapbook questions</h1>
+      <p>
+        Making a digital slam book or planning a college farewell? Pick four or
+        five questions. Start with a first impression, add a funny story and
+        finish with a wish for the future. Leave room for a photo and the story
+        behind it.
+      </p>
+      <article class="panel">
+        <h2>How we became friends</h2>
+        <ol>
+          <li>
+            Where were we when we first spoke, and what did we talk about?
+          </li>
+          <li>What did you get completely wrong about me at first?</li>
+          <li>When did you realise we were becoming friends?</li>
+          <li>Which ordinary day together would you happily repeat?</li>
+          <li>What song takes you straight back to our early days?</li>
+          <li>
+            Which photo would you put on the first page of our story, and why?
+          </li>
+        </ol>
+      </article>
+      <article class="panel">
+        <h2>Funny questions for a digital slam book</h2>
+        <ol start="7">
+          <li>
+            Which inside joke still makes you laugh? Tell the story behind it.
+          </li>
+          <li>
+            What’s a sentence you can hear in my voice just by reading it?
+          </li>
+          <li>Which of our brilliant plans went hilariously wrong?</li>
+          <li>If our group chat became a film, what would you call it?</li>
+          <li>What would I pack for a trip and somehow forget to bring?</li>
+          <li>Which ridiculous thing would we do again without hesitation?</li>
+        </ol>
+      </article>
+      <article class="panel">
+        <h2>School and college farewell memories</h2>
+        <ol start="13">
+          <li>Where was our favourite place to sit between classes?</li>
+          <li>
+            What did we do the night before an exam that we still talk about?
+          </li>
+          <li>Which canteen order will always remind you of us?</li>
+          <li>If we had one more day on campus, how would we spend it?</li>
+          <li>
+            What tiny detail about our classroom do you hope we never forget?
+          </li>
+          <li>
+            What would you tell us on our very first day if you could go back?
+          </li>
+        </ol>
+      </article>
+      <article class="panel">
+        <h2>Heartfelt notes for the last page</h2>
+        <ol start="19">
+          <li>When did I make a hard day a little easier for you?</li>
+          <li>What is something we taught each other without realising it?</li>
+          <li>Which tradition should we keep even if we move far apart?</li>
+          <li>What place should we visit together in the next five years?</li>
+          <li>What do you hope I remember about myself on a difficult day?</li>
+          <li>
+            Write a note for us to open at our next reunion. What would you say?
+          </li>
+        </ol>
+      </article>
+      <h2>Turn your questions into a memory book</h2>
+      <p>
+        Copy your favourites into the question fields in MemoVeeb. Choose a
+        theme, share your link and invite friends to add their answers and
+        photos without an account. You can choose which responses to include
+        when you download your PDF.
+      </p>
+      <a class="btn" href="/signup">Create my scrapbook</a>
+    </main>
+    <script type="module" src="/questions.js"></script>
+  </body>
+</html>

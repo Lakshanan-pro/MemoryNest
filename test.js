@@ -165,6 +165,34 @@ try {
   p.setDefaultTimeout(30000);
   p.on("pageerror", console.error);
   await p.context().addCookies([{ name: "sid", value: cookie.slice(4), url }]);
+  const homepage = await (await fetch(url)).text();
+  assert.match(homepage, /<title>MemoVeeb .*Digital Scrapbook/);
+  assert(
+    homepage.includes("application/ld+json") &&
+      homepage.includes('rel="canonical"'),
+  );
+  assert(
+    (await (await fetch(url + "/sitemap.xml")).text()).includes(
+      "/scrapbook-questions",
+    ),
+  );
+  assert((await (await fetch(url + s)).text()).includes("noindex"));
+  await p.goto(url + "/scrapbook-questions");
+  assert.equal(await p.locator(".guide li").count(), 24);
+  await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await p.getByRole("button", { name: "Copy question 1", exact: true }).click();
+  await p.getByText("Copied!").waitFor();
+  assert(
+    (await p.evaluate(() => navigator.clipboard.readText())).includes(
+      "first spoke",
+    ),
+  );
+  assert(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  console.log(
+    "Search metadata, private link exclusion and mobile prompt copying passed",
+  );
   for (const dest of ["/", s, path]) {
     await p.goto(url + dest);
     await p.waitForSelector(

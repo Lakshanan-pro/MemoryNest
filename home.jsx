@@ -15,8 +15,8 @@ import {
 export function Logo() {
   return (
     <a href="/" className="logo">
-      <BookHeart size={35} strokeWidth={2.2} />
-      MemoryNest
+      <img src="/memoveeb.svg" alt="" width="36" height="36" />
+      MemoVeeb
     </a>
   );
 }
@@ -38,6 +38,10 @@ const steps = [
   ],
 ];
 const faq = [
+  [
+    "What does MemoVeeb mean?",
+    "“Memo” stands for memories. “Veeb” is our playful spelling of “weave”. Every friend adds a story, and together you weave them into one scrapbook.",
+  ],
   [
     "Do my friends need an account?",
     "No. Anyone with your link can add a memory while submissions are open.",
@@ -82,8 +86,8 @@ export function Home({ show, source }) {
       <section className="hero">
         <div className="intro">
           <div className="tag">
-            <Heart size={16} fill="currentColor" /> A digital friendship
-            scrapbook
+            <Heart size={16} fill="currentColor" /> Free digital scrapbook for
+            friends
           </div>
           <h1>
             Turn Your
@@ -98,8 +102,8 @@ export function Home({ show, source }) {
             </em>
           </h1>
           <p>
-            Collect stories, photos, and heartfelt messages from friends in one
-            beautiful scrapbook. Download it as a keepsake PDF, yours forever.
+            Create a digital scrapbook with friends. Share one link to collect
+            stories and photos, then download your memory book as a PDF.
           </p>
           <div className="heroActions">
             {cta}
@@ -219,6 +223,12 @@ export function Home({ show, source }) {
       </section>
       <section id="faq">
         <h2>Frequently Asked Questions</h2>
+        <p>
+          Need ideas for a farewell or digital slam book?{" "}
+          <a href="/scrapbook-questions">
+            <u>Browse 24 friendship scrapbook questions</u>
+          </a>
+        </p>
         {faq.map(([q, a]) => (
           <details key={q}>
             <summary>

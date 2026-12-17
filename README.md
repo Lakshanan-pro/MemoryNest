@@ -1,4 +1,4 @@
-# MemoryNest
+# MemoVeeb
 
 React + Vite, Express, Prisma SQLite, PDFKit, Sharp and Cloudinary. Node 24 on Linux is the reference runtime. Serve the compiled frontend and the API from the same origin. The app uses one persistent writer. Avoid horizontally scaled replicas, ephemeral filesystems and network-mounted SQLite files.
 

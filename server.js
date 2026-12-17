@@ -92,7 +92,11 @@ app.use(
 );
 app.use((q, r, next) => {
   if (prod && !hosted && !q.secure) return r.redirect(308, origin + q.path);
-  if (q.path !== "/" && !["/sitemap.xml", "/robots.txt"].includes(q.path))
+  if (
+    q.path !== "/" &&
+    !["/scrapbook-questions", "/sitemap.xml", "/robots.txt"].includes(q.path) &&
+    !/\.(png|svg|ico|jpg|css|js|woff2?)$/.test(q.path)
+  )
     r.set("X-Robots-Tag", "noindex, nofollow");
   if (q.path.startsWith("/api")) r.set("Cache-Control", "private,no-store");
   if (q.method !== "GET" && q.method !== "HEAD")
@@ -108,7 +112,9 @@ app.use((q, r, next) => {
   next();
 });
 if (!prod && env.SOURCE_ARCHIVE === "1")
-  app.get("/source.zip", (q, r) => r.download("work/MemoryNest.zip"));
+  app.get("/source.zip", (q, r) =>
+    r.download("work/MemoryNest.zip", "MemoVeeb.zip"),
+  );
 app.get(["/health", "/api/health"], async (q, r) => {
   if (hosted && !database)
     return r.status(503).json({ error: "Connect Prisma Postgres in Vercel." });
@@ -170,12 +176,12 @@ async function send(u, action) {
     },
   });
   await mail.createTransport(env.SMTP_URL).sendMail({
-    from: env.FROM,
+    from: env.FROM.replace(/MemoryNest(?=[^@<>]*<)/gi, "MemoVeeb"),
     to: u.email,
     subject:
       action === "verify"
-        ? "Verify your MemoryNest email"
-        : "Reset your MemoryNest password",
+        ? "Verify your MemoVeeb email"
+        : "Reset your MemoVeeb password",
     text: "Open this link within one hour: " + url,
   });
   return {};
@@ -690,14 +696,17 @@ app.get("/sitemap.xml", (q, r) =>
     .send(
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' +
         origin +
-        "/</loc></url></urlset>",
+        "/</loc></url><url><loc>" +
+        origin +
+        "/scrapbook-questions</loc></url></urlset>",
     ),
 );
 app.use("/assets", express.static("dist/assets"));
-for (const image of ["laugh", "summer", "friends", "beach", "sunset", "campus"])
-  app.get("/" + image + ".jpg", (q, r) =>
-    r.sendFile(image + ".jpg", { root: "dist" }),
-  );
+app.use(express.static("dist", { index: false, redirect: false }));
+app.get("/", (q, r) => r.sendFile("index.html", { root: "dist" }));
+app.get("/scrapbook-questions", (q, r) =>
+  r.sendFile("scrapbook-questions.html", { root: "dist" }),
+);
 const escape = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 app.get("/{*path}", async (q, r) => {
@@ -705,35 +714,18 @@ app.get("/{*path}", async (q, r) => {
     (!hosted || database) && q.path.startsWith("/s/")
       ? await db.scrapbook.findUnique({ where: { id: q.path.slice(3) } })
       : null;
-  const title = escape(
-      b?.title || "MemoryNest | Digital Friendship Scrapbooks",
-    ),
-    description = escape(
-      b?.description ||
-        "Share stories and photos, and create a friendship memory book.",
-    ),
-    url = origin + (b ? q.path : "/");
-  const meta =
-    '<link rel="canonical" href="' +
-    escape(url) +
-    '"><meta property="og:title" content="' +
-    title +
-    '"><meta property="og:url" content="' +
-    escape(url) +
-    '"><meta property="og:type" content="website"><meta property="og:description" content="' +
-    description +
-    '"><meta property="og:image" content="' +
-    origin +
-    '/laugh.jpg"><script type="application/ld+json">' +
-    JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: "MemoryNest",
-      url: origin,
-    }) +
-    "</script>";
+  const title = escape(b?.title ? b.title + " | MemoVeeb" : "MemoVeeb");
+  const description = escape(
+    b?.description || "Share a memory with friends on MemoVeeb.",
+  );
+  const meta = `<meta property="og:site_name" content="MemoVeeb">
+  <meta property="og:title" content="${title}">
+  <meta property="og:url" content="${escape(origin + q.path)}">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="${description}">
+  <meta property="og:image" content="${escape(origin)}/memoveeb-share.jpg">`;
   r.send(
-    (await fs.readFile("dist/index.html", "utf8")).replace(
+    (await fs.readFile("dist/app.html", "utf8")).replace(
       "<!--META-->",
       () => meta,
     ),
@@ -754,7 +746,7 @@ app.use((e, q, r, next) => {
     if (env.ALERT_URL)
       fetch(env.ALERT_URL, {
         method: "POST",
-        body: "MemoryNest server error",
+        body: "MemoVeeb server error",
       }).catch(() => {});
   }
   r.status(status).json({
@@ -779,4 +771,4 @@ if (!hosted)
   }, 3600000).unref();
 export default app;
 if (!hosted)
-  app.listen(port, "0.0.0.0", () => console.log("MemoryNest listening", port));
+  app.listen(port, "0.0.0.0", () => console.log("MemoVeeb listening", port));
