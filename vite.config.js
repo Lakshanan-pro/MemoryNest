@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { defineConfig } from "vite";
 
-const site = new URL(process.env.ORIGIN || "https://memorynest-ten.vercel.app")
-  .origin;
+import { publicOrigin } from "./site-url.js";
+const site = publicOrigin(process.env);
 const brand = "MemoWeave";
 const pages = {
   "/index.html": {

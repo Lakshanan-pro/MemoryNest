@@ -1,3 +1,4 @@
+import { publicOrigin } from "./site-url.js";
 import "dotenv/config";
 import { postgresURL } from "./database.js";
 import express from "express";
@@ -21,12 +22,9 @@ const env = process.env,
   mailReady = !!(env.SMTP_URL && env.FROM),
   preview = !prod && !env.SMTP_URL,
   port = Number(env.PORT || 3000),
-  origin = (
-    env.ORIGIN ||
-    (hosted
-      ? "https://" + (env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL)
-      : "http://localhost:" + port)
-  ).replace(/\/$/, ""),
+  origin = hosted
+    ? publicOrigin(env)
+    : (env.ORIGIN || "http://localhost:" + port).replace(/\/$/, ""),
   dir = env.MEDIA_DIR || "media";
 if (
   prod &&
