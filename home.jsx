@@ -15,8 +15,8 @@ import {
 export function Logo() {
   return (
     <a href="/" className="logo">
-      <img src="/memoveeb.svg" alt="" width="36" height="36" />
-      MemoVeeb
+      <img src="/memoweave.svg" alt="" width="36" height="36" />
+      MemoWeave
     </a>
   );
 }
@@ -39,8 +39,8 @@ const steps = [
 ];
 const faq = [
   [
-    "What does MemoVeeb mean?",
-    "“Memo” stands for memories. “Veeb” is our playful spelling of “weave”. Every friend adds a story, and together you weave them into one scrapbook.",
+    "What does MemoWeave mean?",
+    "“Memo” stands for memories. “Weave” is how we bring them together. Each friend adds a story or photo, and together they make one scrapbook.",
   ],
   [
     "Do my friends need an account?",

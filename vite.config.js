@@ -2,20 +2,20 @@ import { defineConfig } from "vite";
 
 const site = new URL(process.env.ORIGIN || "https://memorynest-ten.vercel.app")
   .origin;
-const brand = "MemoVeeb";
+const brand = "MemoWeave";
 const pages = {
   "/index.html": {
     path: "/",
-    title: "MemoVeeb | Free Digital Scrapbook Maker for Friends",
+    title: "MemoWeave | Free Digital Scrapbook Maker for Friends",
     description:
       "Make a digital scrapbook with friends. Share one link to collect stories, messages and photos, then download a printable PDF memory book for free.",
   },
   "/scrapbook-questions.html": {
     path: "/scrapbook-questions",
     title:
-      "24 Friendship Scrapbook Questions for Friends & Farewells | MemoVeeb",
+      "24 Friendship Scrapbook Questions for Friends & Farewells | MemoWeave",
     description:
-      "Choose from 24 funny, heartfelt and nostalgic questions for a friendship scrapbook, college farewell or digital slam book. Copy your favourites into MemoVeeb.",
+      "Choose from 24 funny, heartfelt and nostalgic questions for a friendship scrapbook, college farewell or digital slam book. Copy your favourites into MemoWeave.",
   },
 };
 export default defineConfig({
@@ -26,7 +26,7 @@ export default defineConfig({
   },
   plugins: [
     {
-      name: "memoveeb-head",
+      name: "memoweave-head",
       transformIndexHtml(html, ctx) {
         const page = pages[ctx.path];
         const tags = [];
@@ -58,8 +58,8 @@ export default defineConfig({
         meta("og:title", page.title);
         meta("og:description", page.description);
         meta("og:url", url);
-        meta("og:image", site + "/memoveeb-share.jpg");
-        meta("og:image:alt", "MemoVeeb scrapbook with two photos of friends");
+        meta("og:image", site + "/memoweave-share.jpg");
+        meta("og:image:alt", "MemoWeave scrapbook with two photos of friends");
         meta("twitter:card", "summary_large_image");
         if (page.path === "/")
           tag(
@@ -79,7 +79,7 @@ export default defineConfig({
                   "@id": url + "#brand",
                   name: brand,
                   url,
-                  logo: site + "/memoveeb.png",
+                  logo: site + "/memoweave.png",
                 },
               ],
             }),

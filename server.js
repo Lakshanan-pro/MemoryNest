@@ -113,7 +113,7 @@ app.use((q, r, next) => {
 });
 if (!prod && env.SOURCE_ARCHIVE === "1")
   app.get("/source.zip", (q, r) =>
-    r.download("work/MemoryNest.zip", "MemoVeeb.zip"),
+    r.download("work/MemoryNest.zip", "MemoWeave.zip"),
   );
 app.get(["/health", "/api/health"], async (q, r) => {
   if (hosted && !database)
@@ -176,12 +176,12 @@ async function send(u, action) {
     },
   });
   await mail.createTransport(env.SMTP_URL).sendMail({
-    from: env.FROM.replace(/MemoryNest(?=[^@<>]*<)/gi, "MemoVeeb"),
+    from: env.FROM.replace(/MemoryNest(?=[^@<>]*<)/gi, "MemoWeave"),
     to: u.email,
     subject:
       action === "verify"
-        ? "Verify your MemoVeeb email"
-        : "Reset your MemoVeeb password",
+        ? "Verify your MemoWeave email"
+        : "Reset your MemoWeave password",
     text: "Open this link within one hour: " + url,
   });
   return {};
@@ -714,16 +714,16 @@ app.get("/{*path}", async (q, r) => {
     (!hosted || database) && q.path.startsWith("/s/")
       ? await db.scrapbook.findUnique({ where: { id: q.path.slice(3) } })
       : null;
-  const title = escape(b?.title ? b.title + " | MemoVeeb" : "MemoVeeb");
+  const title = escape(b?.title ? b.title + " | MemoWeave" : "MemoWeave");
   const description = escape(
-    b?.description || "Share a memory with friends on MemoVeeb.",
+    b?.description || "Share a memory with friends on MemoWeave.",
   );
-  const meta = `<meta property="og:site_name" content="MemoVeeb">
+  const meta = `<meta property="og:site_name" content="MemoWeave">
   <meta property="og:title" content="${title}">
   <meta property="og:url" content="${escape(origin + q.path)}">
   <meta property="og:type" content="website">
   <meta property="og:description" content="${description}">
-  <meta property="og:image" content="${escape(origin)}/memoveeb-share.jpg">`;
+  <meta property="og:image" content="${escape(origin)}/memoweave-share.jpg">`;
   r.send(
     (await fs.readFile("dist/app.html", "utf8")).replace(
       "<!--META-->",
@@ -746,7 +746,7 @@ app.use((e, q, r, next) => {
     if (env.ALERT_URL)
       fetch(env.ALERT_URL, {
         method: "POST",
-        body: "MemoVeeb server error",
+        body: "MemoWeave server error",
       }).catch(() => {});
   }
   r.status(status).json({
@@ -771,4 +771,4 @@ if (!hosted)
   }, 3600000).unref();
 export default app;
 if (!hosted)
-  app.listen(port, "0.0.0.0", () => console.log("MemoVeeb listening", port));
+  app.listen(port, "0.0.0.0", () => console.log("MemoWeave listening", port));

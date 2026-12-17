@@ -166,7 +166,7 @@ try {
   p.on("pageerror", console.error);
   await p.context().addCookies([{ name: "sid", value: cookie.slice(4), url }]);
   const homepage = await (await fetch(url)).text();
-  assert.match(homepage, /<title>MemoVeeb .*Digital Scrapbook/);
+  assert.match(homepage, /<title>MemoWeave .*Digital Scrapbook/);
   assert(
     homepage.includes("application/ld+json") &&
       homepage.includes('rel="canonical"'),
